@@ -312,3 +312,19 @@ So anchoring the planner to the policy network's proposals removes most of its e
 - policy network only: 36/0 -> 29/0%, 53/0 -> 30/0%, 20/3 -> 18/34%.
 - **Reading:** the second million adds a few points and precision inside the area, much less than the first million, and makes the agents crash far more from outside starts. Hypothesis: the replay buffer holds 1M transitions, so from 1M on it discards the early, wide-ranging flights; the agent then trains only on competent flights inside the area and specialises. Both the planner and the policy network crash more outside, which points at the data. To check: distance distributions in the 1M and 2M buffers. At 2M the published planner is level with the small model at 1M inside the area and far less safe outside, after about 14 h of training against 4 h.
 - 300 Slurm tasks completed for Batch 2 in total, none failed. Guide Section 5.18, the summaries and both PDFs updated.
+
+## 2026-11-18 (Wednesday): Batch 3, wave 1
+
+Context: STATUS_2026-11-09.md (small model carried forward; Prof. Bellinger asked for a reward-per-step plot, a penalty on command changes, and domain randomisation with small ranges plus a command lag). Work moved to a new laptop; Batch 2 results pulled from Narval (`pull_results.sh`, all seeds present). Branch `research/batch3-small-dr`.
+
+**Code.** `hover_task.py`: one functional (vmapped) hover task for training and tests, options for centred mass/motor ranges, wind, per-flight command lag, stacked observation memory and a smoothness penalty; `HoverVectorEnv` simulates num_envs drones per GPU call (selected in `train.py` by an `env.task` block). `task_eval.py`: final tests, disturbances (Batch 2 set + mass 0.95, motor 1.05, wind 0.5, two combined conditions) and every snapshot with the reward per step, in one process. `analyze_batch3.py` compares everything with D.
+
+**Validation (`check_hover_task.py`, CPU).** With default options the new task reproduces the Batch 2 environment: rewards and ends bit for bit, observations to 6e-11 (float rounding). Lag L = commands shifted by L (exact). Memory stacks the right frames. Mass, motor and wind act in the right direction. Penalty = w|Δa|² exactly. Sampled physics centred (mean mass 1.0002, motor 1.0000). Vector env: valid distinct starts, next-step autoreset, episode stats, truncation at 500, reproducible per seed.
+
+**Finding (lab environment).** The observation's previous-command slot after command a_t holds a_(t-1): the lab builds the observation before recording the new command. Known to `deploy_controller.py` (it reproduces the timing); the Batch 3 task keeps the timing and uses the command *sent* (what a real controller knows).
+
+**Bug found and fixed (vendored TD-MPC2 replay buffer).** `SequentialReplayBuffer.insert` with several environments and a partial mask (some drones just reset) indexed all write positions against only the unmasked envs and crashed. Fixed to write each env at its own position; identical when all envs are inserted, so every single-drone run (Batch 1, 2, 3) is unaffected. Found by the 8-drone smoke run before any cluster time was spent; the two parallel experiments were cancelled before starting and are resubmitted with the fix.
+
+**Smoothness weights from data.** D's planner (final tests, after 2 s) changes its command by |Δa|² = 2.49 per step ([-1, 1] units) while earning 0.010 reward per step; 15% of commands saturated. w = 0.001 costs D-like flying 25% of its reward, w = 0.003 74%: a moderate and a strong push.
+
+**Launched 21:35 (Narval, a100_2g.10gb, 3 seeds each, 1M steps, two 500k pieces + tests):** H3a `batch3/dr_lag` (9794653-5), H3b `batch3/dr_lag_memory` (9794656-8), S `smooth_w0.001` (9794659-62), `smooth_w0.003` (9794664-6), W `width_64` (9794671-3), `width_256` (9794674, 9794685-6), D on the Batch 3 tests, 11 seeds (9794687). Registry: B3-* entries.
