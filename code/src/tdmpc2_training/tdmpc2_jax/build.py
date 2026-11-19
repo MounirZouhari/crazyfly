@@ -13,13 +13,22 @@ from tdmpc2_jax.common.activations import mish
 from tdmpc2_jax.networks import NormedLinear
 from tdmpc2_jax.tdmpc2 import TDMPC2
 from tdmpc2_jax.world_model import WorldModel
+from tdmpc2_jax.common.schedule import learning_rate as lr_schedule
 
 
 def build_agent(cfg, observation, action_dim, model_key, encoder_key):
   encoder_config = cfg['encoder']
-  model_config = cfg['world_model']
+  model_config = dict(cfg['world_model'])
+  # Batch 3: learning-rate decay late in training (off by default). The
+  # schedule counts learning updates, worked out from the run's total length
+  # (lr_decay_total_steps, not max_steps: a run may be split into pieces).
+  if model_config.get('lr_decay'):
+    from tdmpc2_jax.common.schedule import total_updates
+    if not model_config.get('lr_decay_total_steps'):
+      raise ValueError('world_model.lr_decay needs world_model.lr_decay_total_steps')
+    model_config['lr_decay_updates'] = total_updates(cfg, model_config['lr_decay_total_steps'])
   tdmpc_config = dict(cfg['tdmpc2'])
-  dtype = jnp.dtype(model_config.dtype)
+  dtype = jnp.dtype(model_config['dtype'])
 
   encoder_module = nn.Sequential(
       [
@@ -29,7 +38,7 @@ def build_agent(cfg, observation, action_dim, model_key, encoder_key):
           for _ in range(encoder_config.num_encoder_layers-1)
       ] + [
           NormedLinear(
-              model_config.latent_dim, activation=None, dtype=dtype
+              model_config['latent_dim'], activation=None, dtype=dtype
           )
       ]
   )
@@ -48,8 +57,11 @@ def build_agent(cfg, observation, action_dim, model_key, encoder_key):
       params=encoder_module.init(encoder_key, observation)['params'],
       tx=optax.chain(
           optax.zero_nans(),
-          optax.clip_by_global_norm(model_config.max_grad_norm),
-          optax.adam(encoder_config.learning_rate),
+          optax.clip_by_global_norm(model_config['max_grad_norm']),
+          optax.adam(lr_schedule(
+              encoder_config.learning_rate, bool(model_config.get('lr_decay')),
+              model_config.get('lr_decay_updates'), model_config.get('lr_decay_start', 0.5),
+              model_config.get('lr_decay_final', 0.1))),
       )
   )
 

@@ -56,6 +56,11 @@ world_model:
   dtype: float32
   max_grad_norm: 20
   policy_adam_eps: 1e-8      # Batch 3 fix: official TD-MPC2 uses 1e-5
+  # Batch 3: learning-rate decay late in training (off: old runs unchanged).
+  lr_decay: False
+  lr_decay_total_steps: null # env steps of the whole run (required with lr_decay)
+  lr_decay_start: 0.5        # fraction of the run's updates before decay starts
+  lr_decay_final: 0.1        # final rate as a fraction of the base rate
   tabulate: False
 
 tdmpc2:
