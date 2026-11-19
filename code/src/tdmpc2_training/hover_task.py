@@ -1,0 +1,280 @@
+"""Batch 3 hover task: one functional implementation used for training and for testing.
+
+Batch 2 trained on CrazyflieHoverEnv (crazyflie_hover.py), a Gymnasium wrapper
+around one drone, and tested with hover_eval.FlightTester. Batch 3 needs four
+things those do not have, all off by default:
+
+  dynamics randomisation  mass and inertia, motor strength and a steady wind,
+                          drawn per flight from ranges CENTRED on the nominal
+                          drone (H2 used one-sided ranges, see STATUS_2026-11-09.md)
+  command lag             each flight draws a lag of 0..lag_max control steps;
+                          the drone receives the command sent `lag` steps ago
+  observation memory      history_len > 1 stacks the last history_len
+                          observations (newest first), each with its command
+  smoothness penalty      reward - smooth_weight * |a_t - a_(t-1)|^2, with the
+                          commands scaled to [-1, 1] as the agent outputs them
+
+and it runs many flights at once (jax.vmap), so training can collect from
+several drones per step (HoverVectorEnv, num_envs > 1).
+
+The previous-command slot of the observation (its last 4 numbers): the lab's
+environment builds the observation before it records the newest command, so
+the observation after command a_t carries a_(t-1) (deploy_controller.py
+reproduces this). obs_command='sent' keeps that timing but uses the command
+the controller SENT, which is what a real controller knows; 'applied' keeps
+the lab's command as received by the drone. With no lag they are identical.
+
+With every option at its default the physics, observation and reward are
+those of CrazyflieHoverEnv(random_starts=True, metric_target=True): rewards and
+ends bit for bit, observations to within float rounding (check_hover_task.py).
+"""
+from dataclasses import dataclass, fields
+
+import gymnasium as gym
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+from constants import BASE_HOVER_THRUST, TARGET_POS
+from crazyflie_hover import ACTION_HIGH, ACTION_LOW, HoverDrone, place_drone, sample_training_start
+
+BASE_OBS_SIZE = 31
+QUEUE = 4                     # longest command lag that can be simulated (control steps)
+HOVER_COMMAND = np.array([BASE_HOVER_THRUST, 0.0, 0.0, 0.0], dtype=np.float32)
+_LOW, _HIGH = jnp.asarray(ACTION_LOW), jnp.asarray(ACTION_HIGH)
+
+
+class WindyDrone(HoverDrone):
+    """HoverDrone flying in the wind given by state.info['wind'] (m/s, world axes).
+
+    Same as eval_disturbances.WindyDrone (copied so that training does not
+    import the test scripts).
+    """
+
+    def step(self, state, action):
+        base = self._mjx_model
+        self._mjx_model = base.replace(opt=base.opt.replace(wind=state.info["wind"]))
+        try:
+            return super().step(state, action)
+        finally:
+            self._mjx_model = base
+
+
+@dataclass(frozen=True)
+class TaskOptions:
+    metric_target: bool = True
+    random_starts: bool = True
+    history_len: int = 1
+    lag_max: int = 0
+    mass_range: tuple = (1.0, 1.0)
+    motor_range: tuple = (1.0, 1.0)
+    wind_max: float = 0.0
+    smooth_weight: float = 0.0
+    obs_command: str = "sent"
+
+    def __post_init__(self):
+        assert self.history_len >= 1
+        assert 0 <= self.lag_max <= QUEUE
+        assert self.obs_command in ("sent", "applied")
+        assert self.mass_range[0] <= self.mass_range[1] and self.motor_range[0] <= self.motor_range[1]
+
+    @classmethod
+    def from_config(cls, task_cfg, env_cfg=None):
+        """From the `env.task` block of a Hydra config (missing keys keep their default)."""
+        known = {f.name for f in fields(cls)}
+        values = {k: v for k, v in dict(task_cfg or {}).items() if k in known}
+        unknown = set(dict(task_cfg or {})) - known
+        if unknown:
+            raise ValueError(f"unknown env.task options: {sorted(unknown)}")
+        for key in ("mass_range", "motor_range"):
+            if key in values:
+                values[key] = tuple(float(x) for x in values[key])
+        if env_cfg is not None:
+            for key in ("metric_target", "random_starts"):
+                if env_cfg.get(key) is not None and key not in values:
+                    values[key] = bool(env_cfg.get(key))
+        return cls(**values)
+
+    @property
+    def obs_size(self):
+        return BASE_OBS_SIZE * self.history_len
+
+    def nominal(self):
+        """The same observation and reward, but nominal physics and no lag (for tests)."""
+        return TaskOptions(metric_target=self.metric_target, random_starts=self.random_starts,
+                           history_len=self.history_len, smooth_weight=self.smooth_weight,
+                           obs_command=self.obs_command)
+
+    def sample_dynamics(self, rng, n):
+        """Per-flight physics for n flights (numpy Generator) -> dict of arrays."""
+        speed = rng.uniform(0.0, self.wind_max, n) if self.wind_max > 0 else np.zeros(n)
+        heading = rng.uniform(0.0, 2 * np.pi, n)
+        return {
+            "mass": rng.uniform(*self.mass_range, n).astype(np.float32),
+            "motor": rng.uniform(*self.motor_range, n).astype(np.float32),
+            "wind": np.stack([speed * np.cos(heading), speed * np.sin(heading), np.zeros(n)],
+                             axis=1).astype(np.float32),
+            "lag": rng.integers(0, self.lag_max + 1, n).astype(np.int32),
+        }
+
+
+def nominal_dynamics(n, lag=0, mass=1.0, motor=1.0, wind=(0.0, 0.0, 0.0)):
+    return {"mass": np.full(n, mass, np.float32), "motor": np.full(n, motor, np.float32),
+            "wind": np.tile(np.asarray(wind, np.float32), (n, 1)), "lag": np.full(n, lag, np.int32)}
+
+
+def to_drone_units(action):
+    """Agent action in [-1, 1] -> drone command (same mapping as Gymnasium's RescaleAction)."""
+    return jnp.clip(_LOW + (action + 1.0) * 0.5 * (_HIGH - _LOW), _LOW, _HIGH)
+
+
+def to_agent_units(command):
+    return 2.0 * (command - _LOW) / (_HIGH - _LOW) - 1.0
+
+
+class HoverTask:
+    """Pure functions for ONE flight; vmap them for many."""
+
+    EXTRA_KEYS = ("lag", "queue", "prev_sent", "has_prev", "history")
+
+    def __init__(self, options: TaskOptions):
+        self.options = options
+        self.drone = WindyDrone(metric_target=options.metric_target)
+
+    def init(self, key, start, target, dyn):
+        o = self.options
+        state = self.drone.reset(key, random_reset=False, target=target)
+        state = place_drone(self.drone, state, start, target)
+        info = dict(state.info)
+        info["body_mass"] = info["body_mass"] * dyn["mass"]
+        info["body_inertia"] = info["body_inertia"] * dyn["mass"]
+        info["actuator_gainprm"] = info["actuator_gainprm"] * dyn["motor"]
+        info["wind"] = jnp.asarray(dyn["wind"], jnp.float32)
+        info["lag"] = jnp.asarray(dyn["lag"], jnp.int32)
+        info["queue"] = jnp.tile(jnp.asarray(HOVER_COMMAND), (QUEUE, 1))
+        info["prev_sent"] = jnp.zeros(4, jnp.float32)
+        info["has_prev"] = jnp.zeros((), bool)
+        info["history"] = jnp.tile(state.obs, (o.history_len, 1))
+        return state.replace(info=info, obs=info["history"].reshape(-1))
+
+    def step(self, state, command):
+        """command: drone units (thrust N, three moment commands), already clipped."""
+        o = self.options
+        info = state.info
+        lag = info["lag"]
+        queue = info["queue"]   # the last QUEUE commands sent, oldest first
+        received = jnp.where(lag == 0, command, queue[QUEUE - jnp.maximum(lag, 1)])
+        new = self.drone.step(state, received)
+
+        obs = new.obs
+        if o.obs_command == "sent":
+            obs = obs.at[-4:].set(info["prev_sent"])   # same timing as the lab: a_(t-1)
+        history = jnp.concatenate([obs[None], info["history"][:-1]], axis=0)
+
+        reward = new.reward
+        if o.smooth_weight > 0:
+            change = to_agent_units(command) - to_agent_units(info["prev_sent"])
+            reward = reward - o.smooth_weight * jnp.sum(change ** 2) * info["has_prev"]
+
+        new_info = dict(new.info)
+        new_info["queue"] = jnp.concatenate([queue[1:], command[None]], axis=0)
+        new_info["prev_sent"] = command
+        new_info["has_prev"] = jnp.ones((), bool)
+        new_info["history"] = history
+        return new.replace(obs=history.reshape(-1), reward=reward, info=new_info)
+
+
+def _tree_where(mask, a, b):
+    """Per-flight select between two batched pytrees (mask: (n,) bool)."""
+    def pick(x, y):
+        m = mask.reshape(mask.shape + (1,) * (x.ndim - 1))
+        return jnp.where(m, x, y)
+    return jax.tree.map(pick, a, b)
+
+
+class HoverVectorEnv(gym.vector.VectorEnv):
+    """num_envs drones simulated together, as a Gymnasium vector environment.
+
+    Takes actions in [-1, 1] (what TD-MPC2 outputs; no RescaleAction needed),
+    resets finished flights on the NEXT call to step ("next-step" autoreset,
+    like gym.wrappers.Autoreset in Batch 2: that call returns the new flight's
+    first observation with reward 0, and train.py masks it out of the replay
+    buffer), and reports info['episode'] = {'r', 'l'} like
+    RecordEpisodeStatistics.
+    """
+
+    metadata = {"render_modes": [], "autoreset_mode": gym.vector.AutoresetMode.NEXT_STEP}
+
+    def __init__(self, num_envs=1, options: TaskOptions = TaskOptions(), episode_length=500):
+        self.num_envs = int(num_envs)
+        self.options = options
+        self.task = HoverTask(options)
+        self.episode_length = int(episode_length)
+        self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (options.obs_size,), np.float32)
+        self.single_action_space = gym.spaces.Box(-1.0, 1.0, (4,), np.float32)
+        self.observation_space = gym.vector.utils.batch_space(self.single_observation_space, self.num_envs)
+        self.action_space = gym.vector.utils.batch_space(self.single_action_space, self.num_envs)
+        self._init = jax.jit(jax.vmap(self.task.init))
+        self._step = jax.jit(jax.vmap(self.task.step))
+        self._merge = jax.jit(_tree_where)
+        self._state = None
+        self._np_random = np.random.default_rng()
+        self.last_dynamics = None
+
+    def _fresh(self, n):
+        """n new flights: keys, starts, targets, physics (numpy draws, then one GPU call)."""
+        rng = self._np_random
+        keys = jax.random.split(jax.random.PRNGKey(int(rng.integers(0, 2**31 - 1))), n)
+        if self.options.random_starts:
+            starts = np.stack([sample_training_start(rng) for _ in range(n)]).astype(np.float32)
+        else:
+            starts = np.tile(np.array([0.0, 0.0, 0.2], np.float32), (n, 1))
+        targets = np.tile(np.asarray(TARGET_POS, np.float32), (n, 1))
+        dyn = self.options.sample_dynamics(rng, n)
+        return self._init(keys, starts, targets, dyn), dyn
+
+    def reset(self, *, seed=None, options=None):
+        if seed is not None:
+            self._np_random = np.random.default_rng(seed)
+            self.action_space.seed(seed)
+        self._state, self.last_dynamics = self._fresh(self.num_envs)
+        self._steps = np.zeros(self.num_envs, int)
+        self._returns = np.zeros(self.num_envs)
+        self._needs_reset = np.zeros(self.num_envs, bool)
+        return np.asarray(jax.device_get(self._state.obs), np.float32), {}
+
+    def step(self, actions):
+        actions = np.clip(np.asarray(actions, np.float32), -1.0, 1.0)
+        command = to_drone_units(jnp.asarray(actions))
+        state = self._step(self._state, command)
+        reset_now = self._needs_reset.copy()
+        if reset_now.any():
+            fresh, dyn = self._fresh(self.num_envs)
+            state = self._merge(jnp.asarray(reset_now), fresh, state)
+            for k in dyn:
+                self.last_dynamics[k][reset_now] = dyn[k][reset_now]
+        self._state = state
+
+        obs, reward, done = jax.device_get((state.obs, state.reward, state.done))
+        obs = np.asarray(obs, np.float32)
+        reward = np.asarray(reward, np.float64)
+        terminated = np.asarray(done, bool) > 0
+        reward[reset_now] = 0.0
+        terminated[reset_now] = False
+        self._steps[reset_now] = 0
+        self._returns[reset_now] = 0.0
+        self._steps[~reset_now] += 1
+        self._returns[~reset_now] += reward[~reset_now]
+        truncated = (self._steps >= self.episode_length) & ~terminated & ~reset_now
+
+        finished = terminated | truncated
+        info = {}
+        if finished.any():
+            info["episode"] = {"r": np.where(finished, self._returns, 0.0),
+                               "l": np.where(finished, self._steps, 0)}
+            info["_episode"] = finished
+        self._needs_reset = finished
+        return obs, reward, terminated, truncated, info
+
+    def close(self, **kwargs):
+        self._state = None

@@ -57,9 +57,13 @@ def load_agent(run_dir, step=None, snapshot=None):
     """
     cfg = OmegaConf.load(run_dir / ".hydra" / "config.yaml")
     model_key, encoder_key = jax.random.split(jax.random.PRNGKey(0))
+    obs_size = OBSERVATION_SIZE
+    if cfg.env.get("task") is not None:   # Batch 3 runs (hover_task.py) may stack observations
+        from hover_task import TaskOptions
+        obs_size = TaskOptions.from_config(cfg.env.task, cfg.env).obs_size
     template = build_agent(
         cfg,
-        observation=np.zeros((1, OBSERVATION_SIZE), dtype=np.float32),
+        observation=np.zeros((1, obs_size), dtype=np.float32),
         action_dim=ACTION_SIZE,
         model_key=model_key,
         encoder_key=encoder_key,

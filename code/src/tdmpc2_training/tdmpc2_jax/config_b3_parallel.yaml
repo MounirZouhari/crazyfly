@@ -1,0 +1,31 @@
+# Batch 3, experiment P: experiment D's task (env.task defaults reproduce D's
+# environment exactly, check_hover_task.py) with 8 drones simulated together
+# (hover_task.HoverVectorEnv, one vmapped GPU call per step) and the 8 drones'
+# actions planned in one batched call.
+# utd_ratio 1.0 (default here): 8 learning updates per 8 collected steps, the
+# same number of updates per environment step as D -- TD-MPC2 with vectorised
+# collection, as the upstream code supports. utd_ratio 0.5 halves the updates
+# per collected step: a different algorithm, to be reported as a variant.
+# seed_steps is a multiple of 8 so the pre-training on seed data happens.
+# Question (professor Q5): how much faster in wall-clock time, and does it
+# learn as well per environment step as D?
+#
+#   train_hover.py --config-name=config_b3_parallel seed=0 env.utd_ratio=0.5
+defaults:
+  - config_hover
+  - _self_
+
+max_steps: 1_000_000
+buffer_size: 1_000_000
+save_interval_steps: 50_000
+snapshot_interval_steps: 100_000
+eval_interval_steps: 25_000
+curve_set: batch2
+seed_steps: 504
+
+env:
+  random_starts: True
+  metric_target: True
+  num_envs: 8
+  utd_ratio: 1.0
+  task: {}
