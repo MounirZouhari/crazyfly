@@ -8,6 +8,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 from tdmpc2_jax.networks import NormedLinear
 from tdmpc2_jax.common.activations import mish, simnorm
+from tdmpc2_jax.common.schedule import learning_rate as lr_schedule
 from jaxtyping import PRNGKeyArray
 import jax
 import jax.numpy as jnp
@@ -62,6 +63,13 @@ class WorldModel(struct.PyTreeNode):
              # Batch 3 fix (official TD-MPC2 uses Adam eps 1e-5 for the policy;
              # upstream tdmpc2-jax used optax's default 1e-8). Default keeps old runs.
              policy_adam_eps: float = 1e-8,
+             # Batch 3: learning-rate decay late in training (common/schedule.py).
+             # lr_decay_updates is filled in by build_agent; off by default.
+             lr_decay: bool = False,
+             lr_decay_total_steps: int = None,
+             lr_decay_start: float = 0.5,
+             lr_decay_final: float = 0.1,
+             lr_decay_updates: int = None,
              # Misc
              tabulate: bool = False,
              dtype: jnp.dtype = jnp.float32,
@@ -70,6 +78,8 @@ class WorldModel(struct.PyTreeNode):
              ):
     dynamics_key, reward_key, value_key, policy_key, continue_key = jax.random.split(
         key, 5)
+    learning_rate = lr_schedule(learning_rate, lr_decay, lr_decay_updates,
+                                lr_decay_start, lr_decay_final)
 
     # Latent forward dynamics model
     dynamics_module = nn.Sequential([

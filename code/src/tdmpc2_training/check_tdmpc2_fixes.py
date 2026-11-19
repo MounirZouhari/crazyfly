@@ -13,6 +13,7 @@ Checks with the fixes on:
 2. official_entropy returns the pre-tanh Gaussian log-probability x action dim.
 3. policy_adam_eps reaches the policy optimizer only.
 4. An update with every fix on (incl. predict_continues) runs and is finite.
+5. Learning-rate decay: schedule values, update counting, refusal without a run length.
 """
 import argparse
 import sys
@@ -144,6 +145,28 @@ full = make(["tdmpc2.q_dropout_off=True", "tdmpc2.official_entropy=True", "world
 fp = fingerprint(full)
 check("every fix on (incl. crash prediction): updates and actions are finite",
       all(np.all(np.isfinite(v)) for v in fp.values()), f"continue loss {fp.get('u2_continue_loss', float('nan')):.3f}")
+
+# 5. Learning-rate decay late in training
+from tdmpc2_jax.common.schedule import learning_rate, total_updates
+from omegaconf import OmegaConf
+f = learning_rate(3e-4, True, 1000, 0.5, 0.1)
+vals = [float(f(c)) for c in (0, 499, 500, 750, 1000, 5000)]
+check("lr schedule: constant to half-way, cosine to 10% at the end, then flat",
+      np.allclose(vals, [3e-4, 3e-4, 3e-4, 3e-4 * 0.55, 3e-5, 3e-5], rtol=1e-5), str(["%.2e" % v for v in vals]))
+check("lr schedule off returns the plain float (old optimizer unchanged)", learning_rate(3e-4, False) == 3e-4)
+c16 = OmegaConf.create({"env": {"num_envs": 16, "utd_ratio": 1.0}, "seed_steps": 512, "seed_updates": 100})
+c1 = OmegaConf.create({"env": {"num_envs": 1, "utd_ratio": 1.0}, "seed_steps": 500, "seed_updates": 100})
+check("update count: 16 drones utd 1 and 1 drone make the same number of updates",
+      total_updates(c16, 1_000_000) == 100 + (1_000_000 - 512) // 16 * 16 and total_updates(c1, 1_000_000) == 100 + 999_500,
+      f"{total_updates(c16, 1_000_000)} vs {total_updates(c1, 1_000_000)}")
+dec = make(["world_model.lr_decay=True", "world_model.lr_decay_total_steps=1000", "seed_steps=100", "seed_updates=10"])
+fpd = fingerprint(dec)
+check("agent with lr decay builds and updates (finite)", all(np.all(np.isfinite(v)) for v in fpd.values()))
+try:
+    make(["world_model.lr_decay=True"])
+    check("lr decay without a run length is refused", False)
+except ValueError:
+    check("lr decay without a run length is refused", True)
 
 print(f"\n{len(failures)} check(s) failed: {failures}" if failures else "\nAll checks passed.")
 sys.exit(1 if failures else 0)
