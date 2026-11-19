@@ -42,6 +42,11 @@ CONTROL_PERIOD_MS = 20.0
 # Network sizes: the two configs used so far plus one in between.
 NETWORKS = {
     "small_128": ("config_hover", []),
+    # Batch 3 width sweep of the small model (same planner settings, wider or
+    # narrower encoder and latent/hidden layers).
+    "small_64": ("config_hover", ["encoder.encoder_dim=64", "world_model.latent_dim=64"]),
+    "small_192": ("config_hover", ["encoder.encoder_dim=192", "world_model.latent_dim=192"]),
+    "small_256": ("config_hover", ["encoder.encoder_dim=256", "world_model.latent_dim=256"]),
     "medium_256": ("config_hover_standard", ["world_model.latent_dim=256"]),
     "standard_512": ("config_hover_standard", []),
 }

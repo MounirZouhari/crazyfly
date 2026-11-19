@@ -1,0 +1,33 @@
+# Batch 3, experiment H3a: the small TD-MPC2 of experiment D (random starts,
+# target offset in metres, 1M steps), trained on hover_task.HoverVectorEnv with
+# physics drawn per flight from ranges CENTRED on the nominal drone and a
+# command lag:
+#   mass and inertia x0.95-1.05, motor strength x0.95-1.05,
+#   steady wind 0-1 m/s from a random horizontal direction,
+#   command lag 0 or 1 control step (0 or 20 ms), drawn per flight.
+# The observation is D's (31 numbers, one previous command, the one SENT).
+# Question: with small centred ranges (Prof. Bellinger, Nov. meeting) does
+# randomisation keep D's precision in calm air and improve robustness? Compare
+# with D and with H3b (same, plus memory). See STATUS_2026-11-09.md.
+#
+#   train_hover.py --config-name=config_b3_dr_lag seed=0
+defaults:
+  - config_hover
+  - _self_
+
+max_steps: 1_000_000
+buffer_size: 1_000_000
+save_interval_steps: 50_000
+snapshot_interval_steps: 100_000
+eval_interval_steps: 25_000
+curve_set: batch2
+
+env:
+  random_starts: True
+  metric_target: True
+  task:
+    history_len: 1
+    lag_max: 1
+    mass_range: [0.95, 1.05]
+    motor_range: [0.95, 1.05]
+    wind_max: 1.0

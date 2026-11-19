@@ -1,0 +1,15 @@
+# Batch 3, experiment H3b: H3a (config_b3_dr_lag) plus memory: the observation
+# stacks the last 5 observations (newest first), each with the command sent
+# before it, 155 numbers in all. Everything else is H3a.
+# Question: is missing memory why H2 failed (the agent cannot tell which mass,
+# motor strength, wind or lag it is flying with from one snapshot)? H3b > H3a
+# under disturbances supports it.
+#
+#   train_hover.py --config-name=config_b3_dr_lag_memory seed=0
+defaults:
+  - config_b3_dr_lag
+  - _self_
+
+env:
+  task:
+    history_len: 5

@@ -55,16 +55,26 @@ def train(cfg: dict):
     else:
       raise ValueError("Environment not supported:", env_config)
 
-  if env_config.asynchronous:
-    vector_env_cls = gym.vector.AsyncVectorEnv
+  # Batch 3: an env.task block selects hover_task.HoverVectorEnv, which
+  # simulates num_envs drones together on the GPU and adds the dynamics
+  # randomisation, command lag, observation memory and smoothness options.
+  task_options = None
+  if env_config.get('task') is not None:
+    from hover_task import HoverVectorEnv, TaskOptions
+    task_options = TaskOptions.from_config(env_config.task, env_config)
+    env = HoverVectorEnv(num_envs=env_config.num_envs, options=task_options)
+    print('Hover task options:', task_options)
   else:
-    vector_env_cls = gym.vector.SyncVectorEnv
-  env = vector_env_cls(
-      [
-          partial(make_env, env_config, seed)
-          for seed in range(cfg.seed, cfg.seed+env_config.num_envs)
-      ]
-  )
+    if env_config.asynchronous:
+      vector_env_cls = gym.vector.AsyncVectorEnv
+    else:
+      vector_env_cls = gym.vector.SyncVectorEnv
+    env = vector_env_cls(
+        [
+            partial(make_env, env_config, seed)
+            for seed in range(cfg.seed, cfg.seed+env_config.num_envs)
+        ]
+    )
   np.random.seed(cfg.seed)
   rng = jax.random.PRNGKey(cfg.seed)
 
@@ -110,8 +120,13 @@ def train(cfg: dict):
   tester = None
   if cfg.get('eval_interval_steps'):
     from hover_eval import CURVE_STARTS, FlightTester, append_learning_curve
-    tester = FlightTester(flight_steps=cfg.eval_flight_steps,
-                          metric_target=env_kwargs.get('metric_target', False))
+    if task_options is not None:
+      # Same observation as in training, nominal physics, no lag.
+      from task_eval import TaskFlightTester
+      tester = TaskFlightTester(task_options.nominal(), flight_steps=cfg.eval_flight_steps)
+    else:
+      tester = FlightTester(flight_steps=cfg.eval_flight_steps,
+                            metric_target=env_kwargs.get('metric_target', False))
     curve_path = os.path.join(output_dir, 'learning_curve.csv')
     # Batch 1: a few flights from the training start. Batch 2: the same 21
     # starts from every test group in every run (hover_eval.CURVE_STARTS).

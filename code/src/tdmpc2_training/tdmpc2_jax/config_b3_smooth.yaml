@@ -1,0 +1,27 @@
+# Batch 3, experiment S: experiment D (nominal physics, no lag, D's observation)
+# with a penalty on large command changes between steps (Prof. Bellinger, Nov.
+# meeting): reward - w * |a_t - a_(t-1)|^2, commands in [-1, 1].
+# D's planner changes its command by |da|^2 = 2.5 per step on average, so
+# w = 0.001 costs D-like flying 25% of its reward per step and w = 0.003 74%.
+# Set w with env.task.smooth_weight (default 0.001).
+# Question: does the planner learn smooth commands itself (it plans with the
+# predicted penalty), and at what cost in precision? Compare with D and with
+# the after-the-fact fixes of Batch 2 (40 ms filter, averaged plan).
+#
+#   train_hover.py --config-name=config_b3_smooth seed=0 env.task.smooth_weight=0.003
+defaults:
+  - config_hover
+  - _self_
+
+max_steps: 1_000_000
+buffer_size: 1_000_000
+save_interval_steps: 50_000
+snapshot_interval_steps: 100_000
+eval_interval_steps: 25_000
+curve_set: batch2
+
+env:
+  random_starts: True
+  metric_target: True
+  task:
+    smooth_weight: 0.001
