@@ -222,6 +222,7 @@ def train(cfg: dict):
     seed_steps = int(cfg.get('seed_steps', 2500 * env_config.num_envs * env_config.utd_ratio))
     pbar = tqdm.tqdm(initial=global_step, total=cfg.max_steps)
     done = np.zeros(env_config.num_envs, dtype=bool)
+    fresh_plan_after_reset = bool(cfg.get('fresh_plan_after_reset', False))
     # Wall-clock time spent training, with the test flights taken out.
     loop_start = time.perf_counter()
     test_seconds = 0.0
@@ -238,6 +239,11 @@ def train(cfg: dict):
             key=action_key
         )
         action = np.array(action)
+        if fresh_plan_after_reset and np.any(done):
+          # Batch 3 fix: this step acted on the FINAL observation of a flight
+          # that ended (next-step autoreset discards the action); do not let
+          # that plan warm-start the next flight's first decision.
+          plan = (plan[0].at[done].set(0), plan[1].at[done].set(agent.max_plan_std))
 
       next_observation, reward, terminated, truncated, info = env.step(action)
 

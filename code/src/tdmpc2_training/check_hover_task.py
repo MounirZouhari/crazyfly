@@ -110,6 +110,13 @@ for lag in (1, 2):
     check(f"lag {lag}: observation shows the command sent (one step earlier, as in the lab)",
           np.allclose(lagged["obs"][2:, -4:], COMMANDS[:-1]) and np.allclose(lagged["obs"][1, -4:], 0))
 
+# 2b. 'latest': the observation after command t carries command t
+latest = rollout(HoverTask(TaskOptions(obs_command="latest", lag_max=1)), COMMANDS, single(nominal_dynamics(1, lag=1)))
+check("obs_command 'latest': observation shows the command just sent", np.allclose(latest["obs"][1:, -4:], COMMANDS))
+same = rollout(HoverTask(TaskOptions(obs_command="latest")), COMMANDS)
+check("obs_command 'latest': physics and reward unchanged", np.array_equal(same["pos"], plain["pos"])
+      and np.array_equal(same["reward"], plain["reward"]))
+
 # 3. Memory
 hist = rollout(HoverTask(TaskOptions(history_len=3)), COMMANDS)
 o = plain["obs"]
@@ -166,7 +173,12 @@ for t in range(200):
     obs, r, term, trunc, info = env.step(fall)
     if t_end is not None and t == t_end + 1:
         reset_ok &= bool(np.all(r[ended] == 0)) and not np.any(term[ended])
-        reset_ok &= bool(np.all(np.abs(env._state.data.qpos[ended, 2] - 0.2) >= 0))
+        z = np.asarray(env._state.data.qpos[ended, 2])
+        v = np.abs(np.asarray(env._state.data.qvel[ended, :3])).max()
+        hist = np.asarray(env._state.info["history"])[ended]
+        # A fresh start is inside the training area (z >= 0.2, not on the ground), nearly at
+        # rest after one step, and its memory frames are all its own first frame.
+        reset_ok &= bool(np.all(z >= 0.19)) and v < 0.2 and bool(np.allclose(hist, hist[:, :1]))
     if term.any() and t_end is None:
         t_end, ended = t, term.copy()
         episodes += int(info["_episode"].sum())

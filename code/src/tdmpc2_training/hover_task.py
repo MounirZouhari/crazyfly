@@ -21,8 +21,12 @@ The previous-command slot of the observation (its last 4 numbers): the lab's
 environment builds the observation before it records the newest command, so
 the observation after command a_t carries a_(t-1) (deploy_controller.py
 reproduces this). obs_command='sent' keeps that timing but uses the command
-the controller SENT, which is what a real controller knows; 'applied' keeps
-the lab's command as received by the drone. With no lag they are identical.
+the controller SENT; 'applied' keeps the lab's command as received by the
+drone. With no lag they are identical. With either, the command the agent
+sent last never appears in its observation: with a lag of 1 step it is the
+command about to act, and the smoothness penalty is measured against it.
+obs_command='latest' (Batch 3 wave 2) puts the command just sent there, which
+is what a real controller knows when it decides.
 
 With every option at its default the physics, observation and reward are
 those of CrazyflieHoverEnv(random_starts=True, metric_target=True): rewards and
@@ -75,7 +79,7 @@ class TaskOptions:
     def __post_init__(self):
         assert self.history_len >= 1
         assert 0 <= self.lag_max <= QUEUE
-        assert self.obs_command in ("sent", "applied")
+        assert self.obs_command in ("sent", "applied", "latest")
         assert self.mass_range[0] <= self.mass_range[1] and self.motor_range[0] <= self.motor_range[1]
 
     @classmethod
@@ -169,6 +173,8 @@ class HoverTask:
         obs = new.obs
         if o.obs_command == "sent":
             obs = obs.at[-4:].set(info["prev_sent"])   # same timing as the lab: a_(t-1)
+        elif o.obs_command == "latest":
+            obs = obs.at[-4:].set(command)             # the command just sent: a_t
         history = jnp.concatenate([obs[None], info["history"][:-1]], axis=0)
 
         reward = new.reward
