@@ -64,8 +64,14 @@ class SequentialReplayBuffer():
       mask = np.ones(self.num_envs, dtype=bool)
 
     if self.vectorized:
+      # Fixed for Batch 3: the upstream x[self.current_ind, mask] pairs all
+      # num_envs write positions with only the masked envs, which fails as soon
+      # as some (not all) envs are masked out (several drones, one just reset).
+      # Writing env i at its own position current_ind[i] is identical when
+      # every env is inserted, so single-drone runs are unchanged.
+      envs = np.flatnonzero(mask)
       def masked_set(x, y):
-        x[self.current_ind, mask] = y[mask]
+        x[self.current_ind[envs], envs] = y[envs]
       jax.tree.map(masked_set, self.data, data)
     else:
       jax.tree.map(

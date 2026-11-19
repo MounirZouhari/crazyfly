@@ -15,6 +15,7 @@ From the repository root (CPU is enough, about 2-4 minutes):
    statistics, truncation at 500 steps, same results for the same seed.
 8. TaskFlightTester flies an untrained agent with memory 5 (shapes, no NaN),
    and its recorded reward is the lab's reward even with a smoothness penalty.
+0. The replay buffer stores several drones correctly when some are masked out.
 Exits with status 1 if any check fails.
 """
 import sys
@@ -45,6 +46,18 @@ def check(name, ok, detail=""):
 
 def single(dyn_n):
     return {k: v[0] for k, v in dyn_n.items()}
+
+
+# 0. Replay buffer with several drones, some masked out (fixed upstream bug)
+from tdmpc2_jax.data import SequentialReplayBuffer
+buf = SequentialReplayBuffer(capacity=30, num_envs=3, vectorized=True, seed=0,
+                             dummy_input={"x": np.zeros((3, 2), np.float32)})
+buf.insert({"x": np.full((3, 2), 1.0, np.float32)})
+buf.insert({"x": np.array([[2, 2], [9, 9], [3, 3]], np.float32)}, mask=np.array([True, False, True]))
+buf.insert({"x": np.full((3, 2), 4.0, np.float32)})
+ok = (buf.size.tolist() == [3, 2, 3] and buf.data["x"][:3, 0, 0].tolist() == [1, 2, 4]
+      and buf.data["x"][:2, 1, 0].tolist() == [1, 4] and buf.data["x"][:3, 2, 0].tolist() == [1, 3, 4])
+check("replay buffer: masked insert writes each drone at its own position", ok)
 
 
 KEY = jax.random.PRNGKey(7)
