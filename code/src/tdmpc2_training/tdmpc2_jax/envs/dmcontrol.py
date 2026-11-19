@@ -161,7 +161,8 @@ class TimeStepToGymWrapper(gym.Env):
 
 	@property
 	def metadata(self):
-		return None
+		# Batch 3: gymnasium >= 1.0 vector envs write into env.metadata; None crashed.
+		return {"render_modes": []}
 	
 	def _obs_to_array(self, obs):
 		return np.concatenate([v.flatten() for v in obs.values()])

@@ -38,6 +38,11 @@ class TDMPC2(struct.PyTreeNode):
   continue_loss_scale: float
   entropy_coef: float
   tau: float
+  # Batch 3 fixes toward the official TD-MPC2 (default off: old runs unchanged).
+  # q_dropout_off: value-network dropout off for TD targets and planning.
+  # official_entropy: policy entropy term as in the official code.
+  q_dropout_off: bool = struct.field(pytree_node=False, default=False)
+  official_entropy: bool = struct.field(pytree_node=False, default=False)
 
   @classmethod
   def create(cls,
@@ -60,7 +65,9 @@ class TDMPC2(struct.PyTreeNode):
              value_loss_scale: float,
              continue_loss_scale: float,
              entropy_coef: float,
-             tau: float
+             tau: float,
+             q_dropout_off: bool = False,
+             official_entropy: bool = False,
              ) -> TDMPC2:
 
     return cls(model=world_model,
@@ -81,6 +88,8 @@ class TDMPC2(struct.PyTreeNode):
                continue_loss_scale=continue_loss_scale,
                entropy_coef=entropy_coef,
                tau=tau,
+               q_dropout_off=bool(q_dropout_off),
+               official_entropy=bool(official_entropy),
                value_scale=jnp.array([1.0]),
                )
 
@@ -336,7 +345,8 @@ class TDMPC2(struct.PyTreeNode):
           z=next_zs,
           a=next_action,
           params=self.model.target_value_model.params,
-          key=value_target_key
+          key=value_target_key,
+          train=not self.q_dropout_off
       )
       # Subsample value networks
       inds = jax.random.choice(
@@ -433,6 +443,7 @@ class TDMPC2(struct.PyTreeNode):
           z=latent_zs,
           deterministic=False,
           params=actor_params,
+          official_entropy=self.official_entropy,
           key=action_key
       )
 
@@ -514,7 +525,8 @@ class TDMPC2(struct.PyTreeNode):
         z=z,
         a=next_action,
         params=self.model.value_model.params,
-        key=Q_key
+        key=Q_key,
+        train=not self.q_dropout_off
     )
     Q = Qs.mean(axis=0)
     return G + discount * Q

@@ -5,6 +5,9 @@ hydra:
     dir: outputs/${hydra.job.name}/${now:%Y-%m-%d_%H-%M-%S}
 
 seed: 0
+# Batch 3 fix: do not warm-start a new flight from the plan made on the last
+# flight's final observation (off by default: old runs unchanged).
+fresh_plan_after_reset: False
 max_steps: 20_000
 buffer_size: 50_000
 seed_steps: 500
@@ -52,6 +55,7 @@ world_model:
   predict_continues: False
   dtype: float32
   max_grad_norm: 20
+  policy_adam_eps: 1e-8      # Batch 3 fix: official TD-MPC2 uses 1e-5
   tabulate: False
 
 tdmpc2:
@@ -72,3 +76,6 @@ tdmpc2:
   continue_loss_scale: 0.0
   entropy_coef: 1e-4
   tau: 0.01
+  # Batch 3 fixes toward the official TD-MPC2, off by default (old runs unchanged):
+  q_dropout_off: False       # value dropout off for TD targets and planning
+  official_entropy: False    # policy entropy term as in the official code

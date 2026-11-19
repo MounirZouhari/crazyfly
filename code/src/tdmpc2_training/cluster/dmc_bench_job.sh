@@ -15,16 +15,18 @@
 #SBATCH --output=%x-%A_%a.out
 set -e
 TASK=${TASK:?set TASK, e.g. walker-walk}
+NAME=${NAME:-unfixed}      # folder name for this variant
+EXTRA=${EXTRA:-}           # extra Hydra settings, e.g. the TD-MPC2 fixes
 STEPS=${STEPS:-500000}
 SEED=$SLURM_ARRAY_TASK_ID
-RUN_DIR=$SCRATCH/tdmpc2/batch3/dmc_bench/$TASK/seed_$(printf %02d $SEED)
+RUN_DIR=$SCRATCH/tdmpc2/batch3/dmc_bench/$NAME/$TASK/seed_$(printf %02d $SEED)
 mkdir -p "$RUN_DIR"
 cd ~/multi-agentCrazyflieLift/code/src/tdmpc2_training
-echo "DMC benchmark $TASK seed $SEED on $(hostname), $(date), commit $(git rev-parse --short HEAD)"
+echo "DMC benchmark $NAME $TASK seed $SEED on $(hostname), $(date), commit $(git rev-parse --short HEAD)"
 module load apptainer
 export MUJOCO_GL=off   # state observations only: no rendering (EGL is unavailable in the container)
 apptainer exec --nv --cleanenv --env MUJOCO_GL=off ~/containers/python311.sif ~/envs/tdmpc2-dmc/bin/python -m tdmpc2_jax.train \
   env.backend=dmc env.env_id=$TASK env.num_envs=1 env.asynchronous=False \
   seed=$SEED max_steps=$STEPS buffer_size=$STEPS save_interval_steps=100000 log_interval_steps=5000 \
-  hydra.run.dir="$RUN_DIR"
+  hydra.run.dir="$RUN_DIR" $EXTRA
 echo "done $(date)"

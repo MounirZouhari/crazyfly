@@ -35,6 +35,11 @@ class WorldModel(struct.PyTreeNode):
   symlog_min: float
   symlog_max: float
   predict_continues: bool = struct.field(pytree_node=False)
+  # Batch 3: the value ensemble's forward pass with dropout removed, applied to
+  # the SAME parameters (dropout has none, so the parameter tree is identical).
+  # Used by Q(train=False). Needed because Ensemble's nn.vmap drops keyword
+  # arguments, so a train=False flag never reached the dropout layer.
+  value_eval_apply_fn: Callable = struct.field(pytree_node=False, default=None)
 
   @classmethod
   def create(cls,
@@ -54,6 +59,9 @@ class WorldModel(struct.PyTreeNode):
              # Optimization
              learning_rate: float,
              max_grad_norm: float = 20,
+             # Batch 3 fix (official TD-MPC2 uses Adam eps 1e-5 for the policy;
+             # upstream tdmpc2-jax used optax's default 1e-8). Default keeps old runs.
+             policy_adam_eps: float = 1e-8,
              # Misc
              tabulate: bool = False,
              dtype: jnp.dtype = jnp.float32,
@@ -110,7 +118,7 @@ class WorldModel(struct.PyTreeNode):
         tx=optax.chain(
             optax.zero_nans(),
             optax.clip_by_global_norm(max_grad_norm),
-            optax.adamw(learning_rate),
+            optax.adamw(learning_rate, eps=policy_adam_eps),
         )
     )
 
@@ -123,6 +131,11 @@ class WorldModel(struct.PyTreeNode):
         nn.Dense(num_bins, kernel_init=nn.initializers.zeros)
     ])
     value_ensemble = Ensemble(value_base, num=num_value_nets)
+    value_ensemble_eval = Ensemble(partial(nn.Sequential, [
+        NormedLinear(latent_dim, activation=mish, dropout_rate=None, dtype=dtype),
+        NormedLinear(latent_dim, activation=mish, dtype=dtype),
+        nn.Dense(num_bins, kernel_init=nn.initializers.zeros)
+    ]), num=num_value_nets)
     value_model = TrainState.create(
         apply_fn=value_ensemble.apply,
         params=value_ensemble.init(
@@ -226,6 +239,7 @@ class WorldModel(struct.PyTreeNode):
         symlog_min=float(symlog_min),
         symlog_max=float(symlog_max),
         predict_continues=predict_continues,
+        value_eval_apply_fn=value_ensemble_eval.apply,
     )
 
   @jax.jit
@@ -254,13 +268,14 @@ class WorldModel(struct.PyTreeNode):
     )
     return reward, logits
 
-  @partial(jax.jit, static_argnames=('deterministic',))
+  @partial(jax.jit, static_argnames=('deterministic', 'official_entropy'))
   def sample_actions(self,
                      z: jax.Array,
                      params: Dict,
                      deterministic: bool = False,
                      min_log_std: float = -10,
                      max_log_std: float = 2,
+                     official_entropy: bool = False,
                      *,
                      key: PRNGKeyArray
                      ) -> Tuple[jax.Array, ...]:
@@ -280,6 +295,13 @@ class WorldModel(struct.PyTreeNode):
         + 2 * log_std + jnp.log(2 * jnp.pi), axis=-1
     )
 
+    if official_entropy:
+      # Batch 3 fix: the official TD-MPC2 policy loss uses the Gaussian
+      # log-probability BEFORE the tanh squashing, times the action dimension
+      # (world_model.pi, "scaled_entropy"). Returned in place of log_probs.
+      mean, action = jnp.tanh(mean), jnp.tanh(action)
+      return action, mean, log_std, log_probs * mean.shape[-1]
+
     # Squash tanh
     log_probs -= jnp.sum(
         (2 * (jnp.log(2) - action - jax.nn.softplus(-2 * action))), axis=-1
@@ -288,13 +310,18 @@ class WorldModel(struct.PyTreeNode):
     action = jnp.tanh(action)
     return action, mean, log_std, log_probs
 
-  @jax.jit
-  def Q(self, z: jax.Array, a: jax.Array, params: Dict, key: PRNGKeyArray
-        ) -> Tuple[jax.Array, jax.Array]:
+  @partial(jax.jit, static_argnames=('train',))
+  def Q(self, z: jax.Array, a: jax.Array, params: Dict, key: PRNGKeyArray,
+        train: bool = True) -> Tuple[jax.Array, jax.Array]:
+    # train=False switches the value networks' dropout off (Batch 3 fix: the
+    # official TD-MPC2 computes TD targets and plans with dropout off).
     z = jnp.concatenate([z, a], axis=-1)
-    logits = self.value_model.apply_fn(
-        {'params': params}, z, rngs={'dropout': key}
-    ).astype(jnp.float32)
+    if train:
+      logits = self.value_model.apply_fn(
+          {'params': params}, z, rngs={'dropout': key}
+      ).astype(jnp.float32)
+    else:
+      logits = self.value_eval_apply_fn({'params': params}, z).astype(jnp.float32)
 
     Q = two_hot_inv(logits, self.symlog_min, self.symlog_max, self.num_bins)
     return Q, logits
