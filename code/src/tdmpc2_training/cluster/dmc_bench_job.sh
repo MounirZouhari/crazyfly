@@ -22,8 +22,8 @@ mkdir -p "$RUN_DIR"
 cd ~/multi-agentCrazyflieLift/code/src/tdmpc2_training
 echo "DMC benchmark $TASK seed $SEED on $(hostname), $(date), commit $(git rev-parse --short HEAD)"
 module load apptainer
-export MUJOCO_GL=egl
-apptainer exec --nv --cleanenv --env MUJOCO_GL=egl ~/containers/python311.sif ~/envs/tdmpc2-dmc/bin/python -m tdmpc2_jax.train \
+export MUJOCO_GL=off   # state observations only: no rendering (EGL is unavailable in the container)
+apptainer exec --nv --cleanenv --env MUJOCO_GL=off ~/containers/python311.sif ~/envs/tdmpc2-dmc/bin/python -m tdmpc2_jax.train \
   env.backend=dmc env.env_id=$TASK env.num_envs=1 env.asynchronous=False \
   seed=$SEED max_steps=$STEPS buffer_size=$STEPS save_interval_steps=100000 log_interval_steps=5000 \
   hydra.run.dir="$RUN_DIR"
