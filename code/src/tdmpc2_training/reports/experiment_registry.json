@@ -1,6 +1,6 @@
 {
  "description": "Every TD-MPC2 Crazyflie experiment: question, settings, code version, where it ran, status and outputs. Paths starting with outputs/ are on the home PC (repository root); $SCRATCH paths are on Narval (/scratch/mounirz). Times are EST.",
- "updated": "2026-11-18",
+ "updated": "2026-11-20",
  "experiments": [
   {
    "id": "B1-B",
@@ -454,7 +454,7 @@
    "question": "With small ranges centred on the real drone (mass, motor x0.95-1.05, wind 0-1 m/s, lag 0-1 step), does randomisation keep D's calm-air precision and improve robustness? (Prof. Bellinger, Nov. meeting; STATUS_2026-11-09)",
    "setup": "small TD-MPC2 (D's config_hover: width 128, planner 128x3, batch 64), random starts, target in metres, 1M env steps, 3 seeds (0-2), hover_task.HoverVectorEnv, Narval a100_2g.10gb, two 500k pieces + task_eval.py --all",
    "decision_rule": "H3a >= D - 10 points in calm air and > D under disturbances: centred ranges were H2's problem. Much worse than D: the missing memory (compare H3b).",
-   "status": "planned 2026-11-18"
+   "status": "completed 2026-11-19"
   },
   {
    "id": "B3-H3b",
@@ -463,7 +463,7 @@
    "batch": "batch3/dr_lag_memory",
    "question": "Is missing memory why H2 failed? H3b > H3a under disturbances (and lag) supports it.",
    "setup": "small TD-MPC2 (D's config_hover: width 128, planner 128x3, batch 64), random starts, target in metres, 1M env steps, 3 seeds (0-2), hover_task.HoverVectorEnv, Narval a100_2g.10gb, two 500k pieces + task_eval.py --all; observation 155 numbers",
-   "status": "planned 2026-11-18"
+   "status": "completed 2026-11-19"
   },
   {
    "id": "B3-S",
@@ -472,7 +472,7 @@
    "batch": "batch3/smooth_w0.001, batch3/smooth_w0.003",
    "question": "Does the planner learn smooth commands when the world model predicts the penalty, and what does it cost in precision? (Prof. Bellinger)",
    "setup": "small TD-MPC2 (D's config_hover: width 128, planner 128x3, batch 64), random starts, target in metres, 1M env steps, 3 seeds (0-2), hover_task.HoverVectorEnv, Narval a100_2g.10gb, two 500k pieces + task_eval.py --all; D's planner jumps |da|^2 = 2.5/step: w=0.001 costs that 25% of reward, w=0.003 74%",
-   "status": "planned 2026-11-18"
+   "status": "completed 2026-11-19"
   },
   {
    "id": "B3-W",
@@ -481,7 +481,7 @@
    "batch": "batch3/width_64, batch3/width_256",
    "question": "Is 128 the right size? D plateaued at ~400k (capacity?) but the 512 model was worse (Q9).",
    "setup": "small TD-MPC2 (D's config_hover: width 128, planner 128x3, batch 64), random starts, target in metres, 1M env steps, 3 seeds (0-2), hover_task.HoverVectorEnv, Narval a100_2g.10gb, two 500k pieces + task_eval.py --all",
-   "status": "planned 2026-11-18"
+   "status": "completed 2026-11-19"
   },
   {
    "id": "B3-P",
@@ -490,7 +490,7 @@
    "batch": "batch3/parallel8, batch3/parallel8_utd05",
    "question": "Professor Q5: real wall-clock speed-up and learning per env step vs D. utd 0.5 is a different algorithm (half the updates).",
    "setup": "small TD-MPC2 (D's config_hover: width 128, planner 128x3, batch 64), random starts, target in metres, 1M env steps, 3 seeds (0-2), hover_task.HoverVectorEnv, Narval a100_2g.10gb, one 1M piece + task_eval.py --all",
-   "status": "planned 2026-11-18"
+   "status": "completed 2026-11-19"
   },
   {
    "id": "B3-D-TESTS",
@@ -498,7 +498,60 @@
    "script": "task_eval.py --all (outputs *_b3)",
    "batch": "batch2/random_start_small_1M",
    "question": "Paired reference for every Batch 3 comparison: disturbances incl. centred mass/motor, lag with the sent-command observation, combined shifts; reward per step for every snapshot (professor's plot).",
-   "status": "planned 2026-11-18"
+   "status": "completed 2026-11-19"
+  },
+  {
+   "id": "B3-W2",
+   "title": "Wave 2: TD-MPC2 fixes on D, DR+lag+memory, width 256",
+   "algorithm": "TD-MPC2 + fixes (q_dropout_off, official_entropy, policy_adam_eps 1e-5, predict_continues, fresh_plan_after_reset, obs_command latest)",
+   "seeds": "0-4 (D), 0-2 (others)",
+   "env_steps": 1000000,
+   "code": "97f8d05",
+   "hardware": "A100 2g.10gb slice",
+   "batch": "batch3/w2_d_fixed, w2_dr_mem_fixed, w2_dr_mem_fixed_w256",
+   "question": "Do the fixes stop the late drift? DR with fixes at width 128 and 256.",
+   "status": "completed 2026-11-19",
+   "result": "Fixes keep/improve the best snapshot (D +8 [-8,+27]) but not the final one at 1 drone (-25 [-60,+12]); width 256 alone stays strongest."
+  },
+  {
+   "id": "B3-PAR",
+   "title": "Parallel collection sweep: 1-128 drones, utd 1 / 0.5 / 0.25",
+   "algorithm": "TD-MPC2 + fixes, D's task and model",
+   "seeds": "0-4",
+   "env_steps": 1000000,
+   "code": "efc6876",
+   "hardware": "A100 2g.10gb slice",
+   "batch": "batch3/w2_sweep_*, w2_d_fixed_p8/p8h/p32/p32q",
+   "question": "Wall-clock vs quality of simulating N drones per step",
+   "status": "completed 2026-11-19",
+   "result": "3.51 h (N=1) -> 1.00 h (N=16, utd 1), saturates at 16-32; quality holds to ~16 at utd 1; analyze_parallel.py, outputs/batch3/analysis/parallel*"
+  },
+  {
+   "id": "B3-DMC",
+   "title": "DMC benchmark of the vendored TD-MPC2",
+   "algorithm": "TD-MPC2 published size (latent 512, batch 256, planner 512x6), unfixed and fixed",
+   "seeds": "0-1",
+   "env_steps": 500000,
+   "code": "97f8d05",
+   "hardware": "A100 2g.10gb slice",
+   "batch": "batch3/dmc_bench",
+   "question": "Does the vendored implementation reproduce published TD-MPC2?",
+   "status": "completed 2026-11-19",
+   "result": "walker-walk 981-985 vs 979 official; cheetah-run 873-916 vs 758 official (training-episode return)."
+  },
+  {
+   "id": "B3-W3",
+   "title": "Wave 3: width 256, 16 drones, DR x fixes + LR decay",
+   "algorithm": "TD-MPC2, width 256, num_envs 16, utd 1",
+   "seeds": "0-4",
+   "env_steps": 1000000,
+   "code": "c4e8130",
+   "hardware": "A100 2g.10gb slice",
+   "batch": "batch3/w3_w256, w3_w256_fix, w3_w256_dr, w3_w256_dr_fix, w3_w256_dr_fix_decay",
+   "scheduler_job": "9889821-9889855",
+   "question": "Which ingredients help at the deployment setting; does LR decay remove the late drift?",
+   "status": "completed 2026-11-20",
+   "result": "DR + fixes + LR decay: best 100/100/89, final 93/100/79, 96% with the 64x2 planner, gust 4 m/s 80%; LR decay final +27 [+3,+57]. Without fixes, 16 drones collapse (final 25%)."
   }
  ]
 }
