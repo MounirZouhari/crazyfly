@@ -1,0 +1,17 @@
+# Batch 3, wave 4: the wave-3 recipe flown with the real drone's commands.
+# The agent sends total thrust and body rates (rad/s, +-rate_max at +-1); the
+# simulated Crazyflie firmware rate controller and motors turn them into motor
+# forces every 2 ms (rate_control.py). Everything else is config_b3_dr_lag_memory
+# (mass, motor +-5 %, wind 0-1 m/s, lag 0-1 step, memory 5); the launcher
+# (cluster/launch_b3w4.sh) adds width 256, 16 drones, the fixes and LR decay.
+#
+#   train_hover.py --config-name=config_b3_rate seed=0
+defaults:
+  - config_b3_dr_lag_memory
+  - _self_
+
+env:
+  task:
+    control: rate
+    rate_max: [2.0, 2.0, 2.0]
+    motor_tau: 0.02

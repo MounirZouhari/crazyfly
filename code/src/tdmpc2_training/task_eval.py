@@ -66,6 +66,17 @@ CONDITIONS = (
     + [("combined", 1.0, {"wind": (1.0, 0.0, 0.0), "mass": 1.05, "motor": 0.95, "lag": 1}),
        ("combined", 2.0, {"wind": (2.0, 0.0, 0.0), "mass": 1.10, "motor": 0.90, "lag": 2})]
 )
+# Rate-command runs only (control='rate', rate_control.py): the parts of the
+# real drone's inner loop that are not known. Motor lag (nominal 0.02 s; with
+# no lag at all the firmware's D term makes the simulated loop unstable, so
+# 0.01 s is the fastest tested) and the rate-loop strength (moments times the
+# strength: inertia, arm, PWM-to-force slope, battery).
+RATE_CONDITIONS = (
+    [("motor_lag", s, {"motor_tau": s}) for s in (0.01, 0.05, 0.1)]
+    + [("loop", s, {"torque_scale": s}) for s in (0.5, 0.7, 1.5, 2.0)]
+    + [("combined_rate", 1.0, {"wind": (1.0, 0.0, 0.0), "mass": 1.05, "motor": 0.95, "lag": 1,
+                               "motor_tau": 0.05, "torque_scale": 0.7})]
+)
 GUST_START_S, GUST_LENGTH_S = 3.0, 1.0
 
 
@@ -85,12 +96,19 @@ class TaskFlightTester:
         self.mpc = bool(mpc)
         self._fly = jax.jit(self._fly_batch)
 
-    def fly(self, agent, starts, seed, mass=1.0, motor=1.0, lag=0, wind=None):
-        """wind: (flight_steps, 3) m/s per control step, or None."""
+    def physics(self, change):
+        """Keyword arguments of fly() for one entry of CONDITIONS / RATE_CONDITIONS (wind apart)."""
+        return {"mass": change.get("mass", 1.0), "motor": change.get("motor", 1.0), "lag": change.get("lag", 0),
+                "motor_tau": change.get("motor_tau"), "torque_scale": change.get("torque_scale", 1.0)}
+
+    def fly(self, agent, starts, seed, mass=1.0, motor=1.0, lag=0, wind=None, motor_tau=None, torque_scale=1.0):
+        """wind: (flight_steps, 3) m/s per control step, or None. motor_tau (s; default the
+        run's nominal) and torque_scale act only with control='rate'."""
         names, starts = resolve_starts(starts)
         n = len(starts)
         targets = np.tile(np.asarray(TARGET_POS, np.float32), (n, 1))
-        dyn = nominal_dynamics(n, lag=lag, mass=mass, motor=motor)
+        motor_tau = self.task.options.motor_tau if motor_tau is None else motor_tau
+        dyn = nominal_dynamics(n, lag=lag, mass=mass, motor=motor, motor_tau=motor_tau, torque_scale=torque_scale)
         if wind is None:
             wind = np.zeros((self.flight_steps, 3), np.float32)
         reset_key, plan_key = jax.random.split(jax.random.PRNGKey(seed))
@@ -203,7 +221,8 @@ def main():
     if args.snapshot is not None:
         suffix = f"_snapshot{args.snapshot}{suffix}"
     print(f"{args.run_dir}: step {step}, seed {cfg.seed}, observation {options.obs_size} numbers "
-          f"(memory {options.history_len}), previous command '{options.obs_command}'", flush=True)
+          f"(memory {options.history_len}), previous command '{options.obs_command}', "
+          f"commands '{options.control}'", flush=True)
     planner = f"planner_{agent.population_size}x{agent.mppi_iterations}"
     t0 = time.time()
 
@@ -246,10 +265,11 @@ def main():
             if d is None:
                 continue
             rows = []
-            for kind, strength, change in CONDITIONS:
-                flights = tester(mpc).fly(agent, starts, seed=cfg.seed + 3000,
-                                          mass=change.get("mass", 1.0), motor=change.get("motor", 1.0),
-                                          lag=change.get("lag", 0), wind=wind_profile(kind, change, 500))
+            conditions = CONDITIONS + (RATE_CONDITIONS if options.control == "rate" else ())
+            for kind, strength, change in conditions:
+                t = tester(mpc)
+                flights = t.fly(agent, starts, seed=cfg.seed + 3000, **t.physics(change),
+                                wind=wind_profile(kind, change, 500))
                 mine = rows_for(flights, disturbance=kind, strength=strength, seed=cfg.seed,
                                 checkpoint_step=step, decision=decision)
                 rows += mine
