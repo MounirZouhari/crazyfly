@@ -265,7 +265,7 @@ def main():
             if d is None:
                 continue
             rows = []
-            conditions = CONDITIONS + (RATE_CONDITIONS if options.control == "rate" else ())
+            conditions = CONDITIONS + (RATE_CONDITIONS if options.control == "rate" else [])
             for kind, strength, change in conditions:
                 t = tester(mpc)
                 flights = t.fly(agent, starts, seed=cfg.seed + 3000, **t.physics(change),

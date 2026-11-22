@@ -61,7 +61,7 @@ pick w4_rate_idr_b256    && submit_run w4_rate_idr_b256    $C $RI "$FAST $FIX $D
 pick w4_torque           && submit_run w4_torque           $C $T  "$FAST $FIX $DECAY" $P1
 pick w4_rate_idr_nodecay && submit_run w4_rate_idr_nodecay $Q $RI "$FAST $FIX" $P1
 pick w4_rate_idr_nofix   && submit_run w4_rate_idr_nofix   $Q $RI "$FAST $DECAY" $P1
-pick w4_rate_idr_smooth  && submit_run w4_rate_idr_smooth  $Q $RI "$FAST $FIX $DECAY env.task.smooth_weight=0.001" $P1
+pick w4_rate_idr_smooth  && submit_run w4_rate_idr_smooth  $Q $RI "$FAST $FIX $DECAY +env.task.smooth_weight=0.001" $P1
 pick w4_rate_idr_rmax1   && submit_run w4_rate_idr_rmax1   $Q ${RI}_rmax1 "$FAST $FIX $DECAY" $P1
 pick w4_rate_idr_rmax4   && submit_run w4_rate_idr_rmax4   $Q ${RI}_rmax4 "$FAST $FIX $DECAY" $P1
 pick w4_rate_idr_w128    && submit_run w4_rate_idr_w128    $Q $RI "$F128 $FIX $DECAY" $P1

@@ -50,5 +50,5 @@ pick w5_temp05    && submit_run w5_temp05    $Q $RI "$BASE tdmpc2.temperature=0.
 pick w5_h5        && submit_run w5_h5        $Q $RI "$BASE tdmpc2.horizon=5" $P
 pick w5_wind3     && submit_run w5_wind3     $Q $RI "$BASE env.task.wind_max=3.0" $P
 pick w5_drwide    && submit_run w5_drwide    $Q ${RI}_drwide "$BASE" $P
-pick w5_smooth3e4 && submit_run w5_smooth3e4 $Q $RI "$BASE env.task.smooth_weight=0.0003" $P
+pick w5_smooth3e4 && submit_run w5_smooth3e4 $Q $RI "$BASE +env.task.smooth_weight=0.0003" $P
 true
