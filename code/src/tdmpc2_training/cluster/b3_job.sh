@@ -61,6 +61,10 @@ elif [ "$MODE" = "eval" ]; then
   fi
   $PY $SCRIPTS/task_eval.py "$RUN_DIR" --all ${EVAL_ARGS:-}
   echo "seed $SEED tested, $(date)"
+elif [ "$MODE" = "stress" ]; then
+  # stress_eval.py: harder conditions than task_eval (Nov 22, 2026), final snapshot.
+  $PY $SCRIPTS/stress_eval.py "$RUN_DIR"
+  echo "seed $SEED stress-tested, $(date)"
 else
   echo "unknown MODE $MODE"; exit 1
 fi
