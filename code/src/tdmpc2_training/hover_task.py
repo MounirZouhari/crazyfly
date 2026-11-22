@@ -129,6 +129,11 @@ class TaskOptions:
     motor_tau: float = 0.02
     motor_tau_range: tuple = None
     torque_scale_range: tuple = (1.0, 1.0)
+    # Precision bonus (Nov 22, 2026; off by default): reward + w * exp(-d / scale), d = distance
+    # to the target in metres. The lab's proximity term 0.01 * (1 - tanh d) barely separates
+    # 1.4 cm from 0.3 cm (1e-4 per step); with w = 0.01, scale = 0.03 m the gap is 2.7e-3.
+    precision_weight: float = 0.0
+    precision_scale: float = 0.03
 
     def __post_init__(self):
         assert self.history_len >= 1
@@ -140,6 +145,7 @@ class TaskOptions:
             assert 0 <= self.motor_tau_range[0] <= self.motor_tau_range[1]
         assert 0 < self.torque_scale_range[0] <= self.torque_scale_range[1]
         assert self.mass_range[0] <= self.mass_range[1] and self.motor_range[0] <= self.motor_range[1]
+        assert self.precision_weight >= 0 and self.precision_scale > 0
 
     @classmethod
     def from_config(cls, task_cfg, env_cfg=None):
@@ -167,7 +173,8 @@ class TaskOptions:
         return TaskOptions(metric_target=self.metric_target, random_starts=self.random_starts,
                            history_len=self.history_len, smooth_weight=self.smooth_weight,
                            obs_command=self.obs_command, control=self.control,
-                           rate_max=self.rate_max, motor_tau=self.motor_tau)
+                           rate_max=self.rate_max, motor_tau=self.motor_tau,
+                           precision_weight=self.precision_weight, precision_scale=self.precision_scale)
 
     def sample_dynamics(self, rng, n):
         """Per-flight physics for n flights (numpy Generator) -> dict of arrays."""
@@ -258,6 +265,9 @@ class HoverTask:
         if o.smooth_weight > 0:
             change = to_agent_units(command) - to_agent_units(info["prev_sent"])
             reward = reward - o.smooth_weight * jnp.sum(change ** 2) * info["has_prev"]
+        if o.precision_weight > 0:
+            d = jnp.linalg.norm(new.data.qpos[:3] - jnp.reshape(new.info["target_pos"], (-1,))[:3])
+            reward = reward + o.precision_weight * jnp.exp(-d / o.precision_scale)
 
         new_info = dict(new.info)
         new_info["queue"] = jnp.concatenate([queue[1:], command[None]], axis=0)

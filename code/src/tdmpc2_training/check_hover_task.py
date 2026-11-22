@@ -145,6 +145,14 @@ expected = np.concatenate([[0.0], w * np.sum(np.diff(a, axis=0) ** 2, axis=1)])
 check("smoothness penalty is w*|a_t - a_t-1|^2", np.allclose(plain["reward"] - smooth["reward"], expected, atol=1e-6),
       f"max diff {np.abs(plain['reward'] - smooth['reward'] - expected).max():.2e}")
 
+# 5b. Precision bonus (off by default): reward + w * exp(-d / scale), d from the recorded position
+pw, ps = 0.01, 0.03
+prec = rollout(HoverTask(TaskOptions(precision_weight=pw, precision_scale=ps)), COMMANDS)
+d = np.linalg.norm(plain["pos"] - np.asarray(TARGET).reshape(-1)[:3], axis=1)
+check("precision bonus is w*exp(-d/scale), physics unchanged",
+      np.allclose(prec["reward"] - plain["reward"], pw * np.exp(-d / ps), atol=1e-6) and np.array_equal(prec["pos"], plain["pos"]),
+      f"max diff {np.abs(prec['reward'] - plain['reward'] - pw * np.exp(-d / ps)).max():.2e}")
+
 # 6. Sampled physics
 opt = TaskOptions(lag_max=1, mass_range=(0.95, 1.05), motor_range=(0.95, 1.05), wind_max=1.0)
 d = opt.sample_dynamics(np.random.default_rng(1), 20000)
