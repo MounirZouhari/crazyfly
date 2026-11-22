@@ -22,22 +22,58 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze_wave3 import ROOT, SETS, diff, pct, seed_rows, success, tf  # noqa: E402
 
 GROUPS = {
-    "torque commands (wave 3 recipe)": "w3_w256_dr_fix_decay",
+    "torque, wave 3 (seeds 0-4)": "w3_w256_dr_fix_decay",
+    "torque (seeds 0-9)": "w4_torque",
+    "torque + wind 0-2": "w4_torque_wind2",
     "rate": "w4_rate",
     "rate + inner-loop DR": "w4_rate_idr",
     "rate + inner-loop DR + wind 0-2": "w4_rate_idr_wind2",
     "rate + inner-loop DR + batch 256": "w4_rate_idr_b256",
+    "idr, no LR decay": "w4_rate_idr_nodecay",
+    "idr, no fixes": "w4_rate_idr_nofix",
+    "idr, smoothness 0.001": "w4_rate_idr_smooth",
+    "idr, rates +-1 rad/s": "w4_rate_idr_rmax1",
+    "idr, rates +-4 rad/s": "w4_rate_idr_rmax4",
+    "idr, width 128": "w4_rate_idr_w128",
+    "idr, 2M steps": "w4_rate_idr_2M",
 }
-EFFECTS = [  # (label, with, without)
-    ("rate vs torque", "rate", "torque commands (wave 3 recipe)"),
+EFFECTS = [  # (label, with, without); side arms are seeds 0-4, compared with the same seeds
+    ("rate vs torque", "rate", "torque (seeds 0-9)"),
     ("inner-loop DR", "rate + inner-loop DR", "rate"),
-    ("wind 0-2", "rate + inner-loop DR + wind 0-2", "rate + inner-loop DR"),
+    ("wind 0-2 (rate)", "rate + inner-loop DR + wind 0-2", "rate + inner-loop DR"),
+    ("wind 0-2 (torque)", "torque + wind 0-2", "torque (seeds 0-9)"),
     ("batch 256", "rate + inner-loop DR + batch 256", "rate + inner-loop DR"),
+    ("LR decay", "rate + inner-loop DR", "idr, no LR decay"),
+    ("fixes", "rate + inner-loop DR", "idr, no fixes"),
+    ("smoothness", "idr, smoothness 0.001", "rate + inner-loop DR"),
+    ("rates 1 vs 2", "idr, rates +-1 rad/s", "rate + inner-loop DR"),
+    ("rates 4 vs 2", "idr, rates +-4 rad/s", "rate + inner-loop DR"),
+    ("width 128 vs 256", "idr, width 128", "rate + inner-loop DR"),
+    ("2M vs 1M steps", "idr, 2M steps", "rate + inner-loop DR"),
 ]
-DISTURBANCES = ["none0", "wind1", "wind2", "wind3", "gust4", "gust6", "mass1.15", "motor0.9", "delay2",
+SAME_SEEDS = {"torque + wind 0-2", "idr, no LR decay", "idr, no fixes", "idr, smoothness 0.001",
+              "idr, rates +-1 rad/s", "idr, rates +-4 rad/s", "idr, width 128", "idr, 2M steps"}
+DISTURBANCES = ["none0", "wind0.5", "wind1", "wind2", "wind3", "gust4", "gust6", "mass1.15", "motor0.9", "delay2",
                 "combined1", "combined2", "motor_lag0.01", "motor_lag0.05", "motor_lag0.1",
                 "loop0.5", "loop0.7", "loop1.5", "loop2", "combined_rate1"]
-EFFECT_TESTS = ["wind2", "motor_lag0.1", "loop0.5", "loop2", "combined_rate1"]
+EFFECT_TESTS = ["wind1", "wind2", "gust4", "motor_lag0.1", "loop0.5", "loop2", "combined_rate1"]
+
+
+def smoothness(folder):
+    """Per seed: mean |delta a|^2 per step of the three attitude/rate commands ([-1, 1] units) and the
+    fraction of saturated commands (|a| > 0.99), final-snapshot test flights after 2 s (hovering)."""
+    out = []
+    for run in sorted((ROOT / folder).glob("seed_*")):
+        t = run / "evaluation" / "trajectories.csv"
+        if not t.exists():
+            continue
+        d = pd.read_csv(t, usecols=["flight", "time_s", "roll", "pitch", "yaw"])
+        a = d[["roll", "pitch", "yaw"]].to_numpy()
+        da = np.diff(a, axis=0)
+        same = (np.diff(d.flight.to_numpy()) == 0) & (d.time_s.to_numpy()[1:] > 2.0)
+        out.append({"seed": run.name, "dA2": (da[same] ** 2).sum(1).mean(),
+                    "sat": (np.abs(a[d.time_s.to_numpy() > 2.0]) > 0.99).mean()})
+    return pd.DataFrame(out)
 
 
 def pid_row():
@@ -77,11 +113,19 @@ def main():
     table = pd.DataFrame({n: [np.nanmean(d[c]) * 100 if c in d else np.nan for c in DISTURBANCES]
                           for n, d in data.items() if not d.empty}, index=DISTURBANCES).round(0)
     print(table.to_string())
+    print("\nCommand smoothness while hovering (final snapshot, after 2 s): |delta a|^2 per step, % saturated")
+    for name, folder in GROUPS.items():
+        sm = smoothness(folder)
+        if not sm.empty:
+            print(f"  {name:34s} {sm.dA2.mean():6.3f}   {sm.sat.mean() * 100:4.1f}%")
     print("\nEffects (difference of seed means, 95% bootstrap):")
     for label, a, b in EFFECTS:
         A, B = data[a], data[b]
         if A.empty or B.empty:
             continue
+        if a in SAME_SEEDS or b in SAME_SEEDS:   # 5-seed arm: compare on the seeds both have
+            common = set(A.seed) & set(B.seed)
+            A, B = A[A.seed.isin(common)], B[B.seed.isin(common)]
         parts = [f"best mean {diff(A.best_avg, B.best_avg)}", f"final mean {diff(A.final_avg, B.final_avg)}"]
         for c in EFFECT_TESTS:
             if c in A and c in B:

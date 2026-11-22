@@ -552,6 +552,34 @@
    "question": "Which ingredients help at the deployment setting; does LR decay remove the late drift?",
    "status": "completed 2026-11-20",
    "result": "DR + fixes + LR decay: best 100/100/89, final 93/100/79, 96% with the 64x2 planner, gust 4 m/s 80%; LR decay final +27 [+3,+57]. Without fixes, 16 drones collapse (final 25%)."
+  },
+  {
+   "id": "B3-FIXABL",
+   "title": "Which TD-MPC2 fix stops the 16-drone collapse (add-one / leave-one-out)",
+   "algorithm": "TD-MPC2, width 256, num_envs 16, utd 1, config_b3_parallel (no DR, no LR decay)",
+   "seeds": "0-4",
+   "env_steps": 1000000,
+   "code": "a5589b0",
+   "hardware": "A100 2g.10gb slice",
+   "batch": "batch3/fa_only_{obs,drop,ent,eps,cont,fresh}, fa_no_{...}; references w3_w256, w3_w256_fix",
+   "scheduler_job": "10175629-10175692 (job_ids.txt)",
+   "question": "Each of the 6 fixes alone (sufficient?) and left out of the full set (necessary?).",
+   "status": "launched 2026-11-22 00:54",
+   "result": null
+  },
+  {
+   "id": "B3-W4",
+   "title": "Wave 4: wave-3 recipe with thrust + body-rate commands through a simulated firmware rate controller",
+   "algorithm": "TD-MPC2, width 256 (one arm 128), num_envs 16, utd 1, fixes, LR decay",
+   "seeds": "0-9 core (w4_rate, w4_rate_idr, w4_rate_idr_wind2, w4_rate_idr_b256, w4_torque); 0-4 side arms",
+   "env_steps": "1000000 (w4_rate_idr_2M: 2000000)",
+   "code": "a5589b0",
+   "hardware": "A100 2g.10gb slice",
+   "batch": "batch3/w4_* (13 arms)",
+   "scheduler_job": "10175961-10176004 (job_ids.txt); smoke 10175544",
+   "question": "Does the recipe survive the real drone's command interface; effect of inner-loop DR, wind 0-2, batch 256, LR decay, fixes, smoothness, rate range, width, training length; vs cascaded PID.",
+   "status": "launched 2026-11-22 01:10",
+   "result": null
   }
  ]
 }
