@@ -96,6 +96,20 @@ def smoothness(folder):
     return pd.DataFrame(out)
 
 
+def precision(folder, sub="evaluation"):
+    """Per seed, final snapshot on the three test sets: median late error (cm) and mean fraction of
+    the flight within 10 cm of the target."""
+    out = []
+    for run in sorted((ROOT / folder).glob("seed_*")):
+        f = run / sub / "summary.csv"
+        if not f.exists():
+            continue
+        e = pd.read_csv(f)
+        e = e[e.test_set.isin(SETS)]
+        out.append({"seed": run.name, "late_cm": e.late_error_m.median() * 100, "in10": e.time_in_10cm.mean()})
+    return pd.DataFrame(out)
+
+
 def pid_row():
     """The cascaded PID (one deterministic controller, no seeds) as one row."""
     base = ROOT / "pid_rate"
@@ -133,6 +147,15 @@ def main():
     table = pd.DataFrame({n: [np.nanmean(d[c]) * 100 if c in d else np.nan for c in DISTURBANCES]
                           for n, d in data.items() if not d.empty}, index=DISTURBANCES).round(0)
     print(table.to_string())
+    print("\nPrecision, final snapshot (three test sets): median late error (cm), time within 10 cm (%)")
+    for name, folder in list(GROUPS.items()) + [("cascaded PID (classical)", "pid_rate")]:
+        pr = precision(folder) if folder != "pid_rate" else pd.DataFrame()
+        if folder == "pid_rate" and (ROOT / "pid_rate/evaluation/summary.csv").exists():
+            e = pd.read_csv(ROOT / "pid_rate/evaluation/summary.csv")
+            e = e[e.test_set.isin(SETS)]
+            pr = pd.DataFrame([{"late_cm": e.late_error_m.median() * 100, "in10": e.time_in_10cm.mean()}])
+        if not pr.empty:
+            print(f"  {name:34s} {pr.late_cm.mean():5.2f} cm   {pr.in10.mean() * 100:4.1f}%")
     print("\nCommand smoothness while hovering (final snapshot, after 2 s): |delta a|^2 per step, % saturated")
     for name, folder in GROUPS.items():
         sm = smoothness(folder)
