@@ -36,6 +36,16 @@ GROUPS = {
     "idr, rates +-4 rad/s": "w4_rate_idr_rmax4",
     "idr, width 128": "w4_rate_idr_w128",
     "idr, 2M steps": "w4_rate_idr_2M",
+    "w5: width 384": "w5_w384",
+    "w5: width 512": "w5_w512",
+    "w5: utd 2": "w5_utd2",
+    "w5: 32 drones": "w5_n32",
+    "w5: planner 256x4": "w5_plan256x4",
+    "w5: temperature 0.5": "w5_temp05",
+    "w5: horizon 5": "w5_h5",
+    "w5: wind 0-3": "w5_wind3",
+    "w5: wider DR": "w5_drwide",
+    "w5: smoothness 0.0003": "w5_smooth3e4",
 }
 EFFECTS = [  # (label, with, without); side arms are seeds 0-4, compared with the same seeds
     ("rate vs torque", "rate", "torque (seeds 0-9)"),
@@ -50,9 +60,19 @@ EFFECTS = [  # (label, with, without); side arms are seeds 0-4, compared with th
     ("rates 4 vs 2", "idr, rates +-4 rad/s", "rate + inner-loop DR"),
     ("width 128 vs 256", "idr, width 128", "rate + inner-loop DR"),
     ("2M vs 1M steps", "idr, 2M steps", "rate + inner-loop DR"),
+    ("width 384", "w5: width 384", "rate + inner-loop DR"),
+    ("width 512", "w5: width 512", "rate + inner-loop DR"),
+    ("utd 2", "w5: utd 2", "rate + inner-loop DR"),
+    ("32 drones", "w5: 32 drones", "rate + inner-loop DR"),
+    ("planner 256x4", "w5: planner 256x4", "rate + inner-loop DR"),
+    ("temperature 0.5", "w5: temperature 0.5", "rate + inner-loop DR"),
+    ("horizon 5", "w5: horizon 5", "rate + inner-loop DR"),
+    ("wind 0-3", "w5: wind 0-3", "rate + inner-loop DR"),
+    ("wider DR", "w5: wider DR", "rate + inner-loop DR"),
+    ("smoothness 0.0003", "w5: smoothness 0.0003", "rate + inner-loop DR"),
 ]
 SAME_SEEDS = {"torque + wind 0-2", "idr, no LR decay", "idr, no fixes", "idr, smoothness 0.001",
-              "idr, rates +-1 rad/s", "idr, rates +-4 rad/s", "idr, width 128", "idr, 2M steps"}
+              "idr, rates +-1 rad/s", "idr, rates +-4 rad/s", "idr, width 128", "idr, 2M steps"} | {g for g in GROUPS if g.startswith("w5: ")}
 DISTURBANCES = ["none0", "wind0.5", "wind1", "wind2", "wind3", "gust4", "gust6", "mass1.15", "motor0.9", "delay2",
                 "combined1", "combined2", "motor_lag0.01", "motor_lag0.05", "motor_lag0.1",
                 "loop0.5", "loop0.7", "loop1.5", "loop2", "combined_rate1"]
