@@ -7,7 +7,15 @@
 #   w6_prec1      w 0.01, scale 3 cm
 #   w6_prec3      w 0.03, scale 3 cm
 #   w6_prec1_s1   w 0.01, scale 1 cm (sharper)
-# Wave 6b (final recipe, 10 seeds): added after the stress tests, see below.
+# Wave 6b (final recipe, seeds 0-9), chosen from the stress tests (analyze_stress.py,
+# 06:45): one-change arms that raised the stress score vs w4_rate_idr with a
+# bootstrap interval above zero were width 512 (+10), 32 drones (+9), wind 0-3 (+9),
+# no fixes (+8), wider DR (+8), rates +-1 (+7, but wind 4-5 m/s fall), utd 2
+# (+6, 1.7x slower), temperature 0.5 (+6). Combined:
+#   w6_combo        rate + inner-loop DR + wider DR (mass 0.85-1.15, motor 0.9-1.1,
+#                   lag 0-2) + wind 0-3 + width 512 + 32 drones + temperature 0.5
+#                   + fixes + LR decay
+#   w6_combo_nofix  the same without the TD-MPC2 fixes
 #   bash .../cluster/launch_b3w6.sh [names...]
 set -e
 S=~/multi-agentCrazyflieLift/code/src/tdmpc2_training/cluster/b3_job.sh
@@ -40,4 +48,8 @@ Q=${SEEDS:-0-4}; RI=config_b3_rate_idr; P="500000 1000000"
 pick w6_prec1    && submit_run w6_prec1    $Q $RI "$BASE +env.task.precision_weight=0.01 +env.task.precision_scale=0.03" $P
 pick w6_prec3    && submit_run w6_prec3    $Q $RI "$BASE +env.task.precision_weight=0.03 +env.task.precision_scale=0.03" $P
 pick w6_prec1_s1 && submit_run w6_prec1_s1 $Q $RI "$BASE +env.task.precision_weight=0.01 +env.task.precision_scale=0.01" $P
+COMBO="encoder.encoder_dim=512 world_model.latent_dim=512 env.num_envs=32 env.utd_ratio=1.0 seed_steps=512 env.task.wind_max=3.0 tdmpc2.temperature=0.5 $DECAY"
+C=${SEEDS:-0-9}
+pick w6_combo       && submit_run w6_combo       $C ${RI}_drwide "$COMBO $FIX" $P
+pick w6_combo_nofix && submit_run w6_combo_nofix $C ${RI}_drwide "$COMBO" $P
 true
