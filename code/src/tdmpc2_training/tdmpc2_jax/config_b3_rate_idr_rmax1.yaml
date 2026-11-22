@@ -1,0 +1,10 @@
+# Batch 3, wave 4: config_b3_rate_idr with a body-rate range of +-1 rad/s
+# (default 2). Tests how the command range affects learning and robustness.
+# In a file because Slurm's --export splits the launcher's EXTRA on commas.
+defaults:
+  - config_b3_rate_idr
+  - _self_
+
+env:
+  task:
+    rate_max: [1.0, 1.0, 1.0]
