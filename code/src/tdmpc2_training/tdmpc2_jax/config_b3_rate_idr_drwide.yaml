@@ -1,0 +1,14 @@
+# Batch 3, wave 5: config_b3_rate_idr with wider body randomisation: mass
+# x0.85-1.15 (default 0.95-1.05), motor strength x0.9-1.1 (0.95-1.05), command
+# lag 0-2 steps (0-1). Question: does training on a wider range buy robustness
+# (mass 1.15, motor 0.9, delay 2, combined 2) without hurting nominal hover?
+# In a file because Slurm's --export splits the launcher's EXTRA on commas.
+defaults:
+  - config_b3_rate_idr
+  - _self_
+
+env:
+  task:
+    mass_range: [0.85, 1.15]
+    motor_range: [0.9, 1.1]
+    lag_max: 2
