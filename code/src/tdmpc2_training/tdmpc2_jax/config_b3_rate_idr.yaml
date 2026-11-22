@@ -1,0 +1,15 @@
+# Batch 3, wave 4: config_b3_rate plus inner-loop randomisation. Each flight
+# draws a motor lag (time constant, s) and a rate-loop strength (moments times
+# the factor: inertia, arm, PWM-to-force slope, battery), the parts of the real
+# drone's inner loop that are not known. Kept in a file because Slurm's
+# --export splits the launcher's EXTRA on commas.
+#
+#   train_hover.py --config-name=config_b3_rate_idr seed=0
+defaults:
+  - config_b3_rate
+  - _self_
+
+env:
+  task:
+    motor_tau_range: [0.01, 0.05]
+    torque_scale_range: [0.7, 1.4]

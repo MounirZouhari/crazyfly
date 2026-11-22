@@ -13,6 +13,12 @@ things those do not have, all off by default:
                           observations (newest first), each with its command
   smoothness penalty      reward - smooth_weight * |a_t - a_(t-1)|^2, with the
                           commands scaled to [-1, 1] as the agent outputs them
+  rate commands           control='rate': the agent sends thrust and body RATES,
+                          turned into motor forces by a simulated Crazyflie
+                          firmware rate controller every 2 ms (rate_control.py),
+                          as the real drone accepts; 'torque' (default) is the
+                          lab's thrust + moments. motor_tau (motor lag) and
+                          torque_scale (rate-loop strength) can be randomised
 
 and it runs many flights at once (jax.vmap), so training can collect from
 several drones per step (HoverVectorEnv, num_envs > 1).
@@ -41,6 +47,7 @@ import numpy as np
 
 from constants import BASE_HOVER_THRUST, TARGET_POS
 from crazyflie_hover import ACTION_HIGH, ACTION_LOW, HoverDrone, place_drone, sample_training_start
+import rate_control
 
 BASE_OBS_SIZE = 31
 QUEUE = 4                     # longest command lag that can be simulated (control steps)
@@ -64,6 +71,48 @@ class WindyDrone(HoverDrone):
             self._mjx_model = base
 
 
+class _StepShim:
+    """Stands in for the mujoco_playground mjx_env module inside crazyflie_env while a step is traced."""
+
+    def __init__(self, module, step):
+        self._module, self.step = module, step
+
+    def __getattr__(self, name):
+        return getattr(self._module, name)
+
+
+class RateDrone(WindyDrone):
+    """WindyDrone commanded in thrust + body rates through the simulated firmware (rate_control.py).
+
+    The lab's step (crazyflie_env.CrazyflieEnv.step: clipping, reward, ends,
+    observation) is used unchanged; only its physics call, mjx_env.step, is
+    replaced while the step is traced by one that runs the firmware rate
+    controller and motors before each 2 ms physics step, and the actuators get
+    unit gear. Controller state lives in state.info['rate_ctl'].
+    """
+
+    def __init__(self, metric_target=False, rate_max=rate_control.DEFAULT_RATE_MAX):
+        super().__init__(metric_target=metric_target)
+        self.rate_max = tuple(float(x) for x in rate_max)
+        self._rate_base = rate_control.rate_model(self._mjx_model)
+
+    def step(self, state, action):
+        import crazyflie_env
+        command = jnp.clip(action, _LOW, _HIGH)
+        stepper, record = rate_control.make_rate_stepper(
+            command, state.info["rate_ctl"], self.rate_max, state.info["motor_tau"], state.info["torque_scale"])
+        real_module, base = crazyflie_env.mjx_env, self._mjx_model
+        crazyflie_env.mjx_env, self._mjx_model = _StepShim(real_module, stepper), self._rate_base
+        try:
+            new = super().step(state, action)
+        finally:
+            crazyflie_env.mjx_env, self._mjx_model = real_module, base
+        assert "ctl" in record, "the lab's step did not call mjx_env.step"
+        info = dict(new.info)
+        info["rate_ctl"] = record["ctl"]
+        return new.replace(info=info)
+
+
 @dataclass(frozen=True)
 class TaskOptions:
     metric_target: bool = True
@@ -75,11 +124,21 @@ class TaskOptions:
     wind_max: float = 0.0
     smooth_weight: float = 0.0
     obs_command: str = "sent"
+    control: str = "torque"
+    rate_max: tuple = rate_control.DEFAULT_RATE_MAX
+    motor_tau: float = 0.02
+    motor_tau_range: tuple = None
+    torque_scale_range: tuple = (1.0, 1.0)
 
     def __post_init__(self):
         assert self.history_len >= 1
         assert 0 <= self.lag_max <= QUEUE
         assert self.obs_command in ("sent", "applied", "latest")
+        assert self.control in ("torque", "rate")
+        assert len(self.rate_max) == 3 and min(self.rate_max) > 0 and self.motor_tau >= 0
+        if self.motor_tau_range is not None:
+            assert 0 <= self.motor_tau_range[0] <= self.motor_tau_range[1]
+        assert 0 < self.torque_scale_range[0] <= self.torque_scale_range[1]
         assert self.mass_range[0] <= self.mass_range[1] and self.motor_range[0] <= self.motor_range[1]
 
     @classmethod
@@ -90,8 +149,8 @@ class TaskOptions:
         unknown = set(dict(task_cfg or {})) - known
         if unknown:
             raise ValueError(f"unknown env.task options: {sorted(unknown)}")
-        for key in ("mass_range", "motor_range"):
-            if key in values:
+        for key in ("mass_range", "motor_range", "rate_max", "motor_tau_range", "torque_scale_range"):
+            if key in values and values[key] is not None:
                 values[key] = tuple(float(x) for x in values[key])
         if env_cfg is not None:
             for key in ("metric_target", "random_starts"):
@@ -107,7 +166,8 @@ class TaskOptions:
         """The same observation and reward, but nominal physics and no lag (for tests)."""
         return TaskOptions(metric_target=self.metric_target, random_starts=self.random_starts,
                            history_len=self.history_len, smooth_weight=self.smooth_weight,
-                           obs_command=self.obs_command)
+                           obs_command=self.obs_command, control=self.control,
+                           rate_max=self.rate_max, motor_tau=self.motor_tau)
 
     def sample_dynamics(self, rng, n):
         """Per-flight physics for n flights (numpy Generator) -> dict of arrays."""
@@ -119,12 +179,20 @@ class TaskOptions:
             "wind": np.stack([speed * np.cos(heading), speed * np.sin(heading), np.zeros(n)],
                              axis=1).astype(np.float32),
             "lag": rng.integers(0, self.lag_max + 1, n).astype(np.int32),
+            # Rate mode only (ignored with control='torque'). Nothing is drawn
+            # unless a range is set, so earlier runs keep the same random stream.
+            "motor_tau": (rng.uniform(*self.motor_tau_range, n) if self.motor_tau_range is not None
+                          else np.full(n, self.motor_tau)).astype(np.float32),
+            "torque_scale": (rng.uniform(*self.torque_scale_range, n)
+                             if self.torque_scale_range[0] < self.torque_scale_range[1]
+                             else np.full(n, self.torque_scale_range[0])).astype(np.float32),
         }
 
 
-def nominal_dynamics(n, lag=0, mass=1.0, motor=1.0, wind=(0.0, 0.0, 0.0)):
+def nominal_dynamics(n, lag=0, mass=1.0, motor=1.0, wind=(0.0, 0.0, 0.0), motor_tau=0.02, torque_scale=1.0):
     return {"mass": np.full(n, mass, np.float32), "motor": np.full(n, motor, np.float32),
-            "wind": np.tile(np.asarray(wind, np.float32), (n, 1)), "lag": np.full(n, lag, np.int32)}
+            "wind": np.tile(np.asarray(wind, np.float32), (n, 1)), "lag": np.full(n, lag, np.int32),
+            "motor_tau": np.full(n, motor_tau, np.float32), "torque_scale": np.full(n, torque_scale, np.float32)}
 
 
 def to_drone_units(action):
@@ -143,7 +211,10 @@ class HoverTask:
 
     def __init__(self, options: TaskOptions):
         self.options = options
-        self.drone = WindyDrone(metric_target=options.metric_target)
+        if options.control == "rate":
+            self.drone = RateDrone(metric_target=options.metric_target, rate_max=options.rate_max)
+        else:
+            self.drone = WindyDrone(metric_target=options.metric_target)
 
     def init(self, key, start, target, dyn):
         o = self.options
@@ -159,6 +230,12 @@ class HoverTask:
         info["prev_sent"] = jnp.zeros(4, jnp.float32)
         info["has_prev"] = jnp.zeros((), bool)
         info["history"] = jnp.tile(state.obs, (o.history_len, 1))
+        if o.control == "rate":
+            # Firmware PIDs reset, motors already at the nominal hover force.
+            info["motor_tau"] = jnp.asarray(dyn["motor_tau"], jnp.float32)
+            info["torque_scale"] = jnp.asarray(dyn["torque_scale"], jnp.float32)
+            info["rate_ctl"] = rate_control.initial_state(rate_control.yaw_deg_of(state.data.qpos),
+                                                          BASE_HOVER_THRUST / 4.0)
         return state.replace(info=info, obs=info["history"].reshape(-1))
 
     def step(self, state, command):

@@ -7,18 +7,29 @@ returns the command in simulator units and times every decision.
 check_deployment.py tests it against the simulator; see
 reports/DEPLOYMENT_READINESS.md for what still blocks a real flight.
 
-The simulator's command (collective thrust in N plus three body moments) is
-not a command the Crazyflie firmware accepts, so to_crazyflie_command()
-deliberately refuses to produce one.
+Runs trained with control='torque' (collective thrust in N plus three body
+moments, the lab's simulator) output a command the Crazyflie firmware does not
+accept, so to_crazyflie_command() refuses to convert it. Runs trained with
+control='rate' (rate_control.py) output thrust + body rates; for those
+to_crazyflie_command() returns the four arguments of cflib's
+send_setpoint_manual(roll, pitch, yawrate, thrust_percentage, rate=True), the
+same conversion the simulator itself runs through. This module still never
+sends anything.
+
+Observation memory (history_len > 1) and the previous-command slot follow the
+run's training options (hover_task.TaskOptions): the newest frame first, the
+first frame repeated at the start of a flight.
 
 Conventions, matching gpu_training/crazyflie_env.py and MuJoCo's free joint:
   position          m, world frame, z up
   velocity          m/s, world frame        (Crazyflie stateEstimate.vx/vy/vz)
   quaternion        w, x, y, z, body to world (Crazyflie logs qx, qy, qz, qw)
   angular velocity  rad/s, body frame        (Crazyflie gyro.x/y/z is in deg/s)
-  previous action   the observation built for decision t carries the command
-                    sent at decision t-2 (the simulator records an action only
-                    after building the next observation), zeros at the start
+  previous action   obs_command 'sent' (Batch 1/2 default): the frame built for
+                    decision t carries the command sent at decision t-2 (the
+                    simulator records an action only after building the next
+                    observation); 'latest' (Batch 3 wave 2+): the command sent
+                    at decision t-1. Zeros at the start.
 """
 import sys
 import time
@@ -35,6 +46,7 @@ import numpy as np
 
 from crazyflie_hover import ACTION_HIGH, ACTION_LOW
 from eval_hover import load_agent
+from rate_control import cflib_manual_args
 
 OBSERVATION_SIZE = 31
 
@@ -98,6 +110,10 @@ class TDMPC2Controller:
                                             num_elites=max(1, plans // 8),
                                             policy_prior_samples=min(self.agent.policy_prior_samples, plans // 4))
         self.use_planner = use_planner
+        from task_eval import run_options
+        self.options = run_options(cfg)
+        if self.options.obs_command not in ("sent", "latest"):
+            raise NotImplementedError(f"obs_command '{self.options.obs_command}' is simulator-only")
         self.metric_target = bool(cfg.env.get("metric_target", False))
         self.target = np.asarray(target, dtype=np.float64)
         self.key = jax.random.PRNGKey(seed)
@@ -108,16 +124,27 @@ class TDMPC2Controller:
         """Call at the start of every flight, with the position the flight starts from."""
         self.initial_distance = float(np.linalg.norm(np.asarray(start_position) - self.target))
         self.sent = [np.zeros(4), np.zeros(4)]          # commands sent at decisions t-2 and t-1
+        self.frames = []                                # newest first, history_len of them
         horizon = self.agent.horizon
         self.plan = (jnp.zeros((1, horizon, 4)), jnp.full((1, horizon, 4), self.agent.max_plan_std))
         self.step = 0
 
+    def frame(self, state):
+        """The newest 31 numbers of the observation for this state (does not change the memory)."""
+        previous = self.sent[1] if self.options.obs_command == "latest" else self.sent[0]
+        return build_observation(state, self.target, previous, self.metric_target, self.initial_distance)
+
     def observation(self, state):
-        return build_observation(state, self.target, self.sent[0], self.metric_target, self.initial_distance)
+        """The full observation the agent would get for this state (memory included)."""
+        frame = self.frame(state)
+        frames = [frame] + self.frames[:-1] if self.frames else [frame] * self.options.history_len
+        return np.concatenate(frames)
 
     def decide(self, state):
-        """One control decision: state estimate in, command (thrust N, 3 moments) out."""
-        obs = self.observation(state)[None]
+        """One control decision: state estimate in, command out (thrust N + 3 moments or 3 rates in -1..1)."""
+        frame = self.frame(state)
+        self.frames = [frame] + self.frames[:-1] if self.frames else [frame] * self.options.history_len
+        obs = np.concatenate(self.frames)[None]
         key = jax.random.fold_in(self.key, self.step)
         start = time.perf_counter()
         if self.use_planner:
@@ -142,11 +169,22 @@ class TDMPC2Controller:
         self.reset(start_position=(0.0, 0.0, 0.2))
         return compile_ms
 
-    @staticmethod
-    def to_crazyflie_command(command):
-        raise NotImplementedError(
-            "The agent outputs collective thrust (N) and three body moments, the simulator's actuators. "
-            "The Crazyflie firmware takes attitude or body-rate setpoints with a thrust value, or motor "
-            "powers; none of these is the same quantity, and the lab's earlier mapping (moments sent as "
-            "rate setpoints clamped to 1 deg/s) is not physically equivalent. Train with an action space "
-            "the firmware accepts first. See reports/DEPLOYMENT_READINESS.md.")
+    def to_crazyflie_command(self, command):
+        """Rate-command runs: the arguments of cflib send_setpoint_manual(..., rate=True).
+
+        Returns {'roll': deg/s, 'pitch': deg/s, 'yawrate': deg/s, 'thrust_percentage': 0..100}.
+        Body rates about x (forward), y (left), z (up) map to roll, pitch and
+        yawrate with the same sign (rate_control.to_firmware_setpoint). The
+        thrust uses the simulator's PWM-to-force curve, which is NOT calibrated
+        on the lab's drone. Nothing is sent.
+        """
+        if self.options.control != "rate":
+            raise NotImplementedError(
+                "This run outputs collective thrust (N) and three body moments, the simulator's actuators. "
+                "The Crazyflie firmware takes attitude or body-rate setpoints with a thrust value, or motor "
+                "powers; none of these is the same quantity, and the lab's earlier mapping (moments sent as "
+                "rate setpoints clamped to 1 deg/s) is not physically equivalent. Use a run trained with "
+                "control='rate'. See reports/DEPLOYMENT_READINESS.md.")
+        roll, pitch, yawrate, pct = cflib_manual_args(np.asarray(command, np.float64), self.options.rate_max)
+        return {"roll": float(roll), "pitch": float(pitch), "yawrate": float(yawrate),
+                "thrust_percentage": float(pct)}
