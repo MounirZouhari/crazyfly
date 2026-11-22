@@ -1,0 +1,10 @@
+# Batch 3, wave 7: config_b3_rate_idr_drwide with command lag 0-3 steps (wider DR
+# had 0-2). Question: the cascaded PID passes delay 3 / delay 4 (100 %) where
+# TD-MPC2 drops; does training on 3-step lags close that gap without hurting the rest?
+defaults:
+  - config_b3_rate_idr_drwide
+  - _self_
+
+env:
+  task:
+    lag_max: 3

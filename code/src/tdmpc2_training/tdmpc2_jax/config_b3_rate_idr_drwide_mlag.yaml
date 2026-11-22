@@ -1,0 +1,11 @@
+# Batch 3, wave 7: config_b3_rate_idr_drwide with slower simulated motors in
+# training: motor time constant 10-100 ms (inner-loop DR had 10-50 ms).
+# Question: the cascaded PID passes motor lag 150 ms (100 %) where TD-MPC2 is
+# 33-48 %; does a wider motor-lag range close that gap?
+defaults:
+  - config_b3_rate_idr_drwide
+  - _self_
+
+env:
+  task:
+    motor_tau_range: [0.01, 0.1]

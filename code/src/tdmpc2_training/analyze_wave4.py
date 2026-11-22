@@ -46,6 +46,11 @@ GROUPS = {
     "w5: wind 0-3": "w5_wind3",
     "w5: wider DR": "w5_drwide",
     "w5: smoothness 0.0003": "w5_smooth3e4",
+    "w6: precision 0.01/3cm": "w6_prec1",
+    "w6: precision 0.03/3cm": "w6_prec3",
+    "w6: precision 0.01/1cm": "w6_prec1_s1",
+    "w6: COMBINED": "w6_combo",
+    "w6: COMBINED, no fixes": "w6_combo_nofix",
 }
 EFFECTS = [  # (label, with, without); side arms are seeds 0-4, compared with the same seeds
     ("rate vs torque", "rate", "torque (seeds 0-9)"),
@@ -70,9 +75,15 @@ EFFECTS = [  # (label, with, without); side arms are seeds 0-4, compared with th
     ("wind 0-3", "w5: wind 0-3", "rate + inner-loop DR"),
     ("wider DR", "w5: wider DR", "rate + inner-loop DR"),
     ("smoothness 0.0003", "w5: smoothness 0.0003", "rate + inner-loop DR"),
+    ("precision 0.01/3cm", "w6: precision 0.01/3cm", "rate + inner-loop DR"),
+    ("precision 0.03/3cm", "w6: precision 0.03/3cm", "rate + inner-loop DR"),
+    ("precision 0.01/1cm", "w6: precision 0.01/1cm", "rate + inner-loop DR"),
+    ("COMBINED", "w6: COMBINED", "rate + inner-loop DR"),
+    ("COMBINED, no fixes", "w6: COMBINED, no fixes", "rate + inner-loop DR"),
+    ("COMBINED vs torque", "w6: COMBINED", "torque (seeds 0-9)"),
 ]
 SAME_SEEDS = {"torque + wind 0-2", "idr, no LR decay", "idr, no fixes", "idr, smoothness 0.001",
-              "idr, rates +-1 rad/s", "idr, rates +-4 rad/s", "idr, width 128", "idr, 2M steps"} | {g for g in GROUPS if g.startswith("w5: ")}
+              "idr, rates +-1 rad/s", "idr, rates +-4 rad/s", "idr, width 128", "idr, 2M steps"} | {g for g in GROUPS if g.startswith("w5: ") or g.startswith("w6: precision")}
 DISTURBANCES = ["none0", "wind0.5", "wind1", "wind2", "wind3", "gust4", "gust6", "mass1.15", "motor0.9", "delay2",
                 "combined1", "combined2", "motor_lag0.01", "motor_lag0.05", "motor_lag0.1",
                 "loop0.5", "loop0.7", "loop1.5", "loop2", "combined_rate1"]

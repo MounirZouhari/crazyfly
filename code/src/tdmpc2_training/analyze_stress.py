@@ -23,8 +23,7 @@ from analyze_wave3 import ROOT, diff, tf  # noqa: E402
 from analyze_wave4 import GROUPS as G4  # noqa: E402
 
 GROUPS = dict(G4)
-GROUPS.update({"w6: precision 0.01/3cm": "w6_prec1", "w6: precision 0.03/3cm": "w6_prec3",
-               "w6: precision 0.01/1cm": "w6_prec1_s1"})
+
 RATE_ONLY = {"motor_lag", "loop", "combined_rate"}
 REF = "rate + inner-loop DR"
 
