@@ -54,7 +54,9 @@ def per_seed(d):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--small", action="store_true", help="the 64x2 planner (stress_plan64x2)")
+    p.add_argument("--ref", default=REF, help="reference arm for the effects")
     a = p.parse_args()
+    ref = a.ref
     sub = "stress_plan64x2" if a.small else "stress"
     data = {n: per_seed(d) for n, f in GROUPS.items() if not (d := load(f, sub)).empty}
     pid = ROOT / "pid_rate" / "stress" / "summary.csv"
@@ -68,16 +70,16 @@ def main():
     print("| arm | seeds | stress score, all | shared | median late error (cm) |")
     print("|---|---:|---:|---:|---:|")
     for n, d in sorted(data.items(), key=lambda kv: -np.nanmean(kv[1]["shared"])):
-        allv = f"{np.nanmean(d['all']) * 100:.0f}" if n.startswith(("rate", "idr", "w5", "w6", "cascaded")) else "-"
+        allv = f"{np.nanmean(d['all']) * 100:.0f}" if n.startswith(("rate", "idr", "w5", "w6", "w7", "cascaded")) else "-"
         print(f"| {n} | {len(d)} | {allv} | {np.nanmean(d['shared']) * 100:.0f} | {np.nanmean(d['late_cm']):.1f} |")
     print("\nPer condition:")
     print(pd.DataFrame({n: [np.nanmean(d[c]) * 100 if c in d else np.nan for c in conds] for n, d in data.items()},
                        index=conds).round(0).to_string())
-    if REF in data:
-        print(f"\nEffects on the stress score vs '{REF}' (same seeds; 95 % bootstrap):")
-        R = data[REF]
+    if ref in data:
+        print(f"\nEffects on the stress score vs '{ref}' (same seeds; 95 % bootstrap):")
+        R = data[ref]
         for n, d in data.items():
-            if n in (REF, "cascaded PID") or "torque" in n:
+            if n in (ref, "cascaded PID") or "torque" in n:
                 continue
             common = set(d.seed) & set(R.seed)
             A, B = d[d.seed.isin(common)], R[R.seed.isin(common)]
