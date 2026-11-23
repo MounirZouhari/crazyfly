@@ -1,6 +1,6 @@
 {
   "description": "Every TD-MPC2 Crazyflie experiment: question, settings, code version, where it ran, status and outputs. Paths starting with outputs/ are on the home PC (repository root); $SCRATCH paths are on Narval (/scratch/mounirz). Times are EST.",
-  "updated": "2026-11-22",
+  "updated": "2026-11-23",
   "experiments": [
     {
       "id": "B1-B",
@@ -636,6 +636,20 @@
       "question": "Final recipe on 10 seeds; which fix costs delay tolerance (prediction: obs); can lag 0-3 / motor tau 10-100 ms close the PID's lead at delay 4 / motor lag 150 ms?",
       "status": "complete 2026-11-22 (evening)",
       "result": "Precision bonus in combo: stress -7 [-10, -3] vs w6_combo_nofix, late error unchanged. Add-one-fix vs w7_best: obs +11 [+6, +16] (0.55 cm), others -1..+4; prediction (obs) wrong. Lag 0-3: delay 4 99 % but gust 10 42 %. Motor tau 10-100 ms: motor lag 150 ms 100 %, +9 [+3, +15] vs w7_best. No arm beats w6_combo_nofix overall."
+    },
+    {
+      "id": "B3-W8",
+      "title": "Wave 8: final recipe (w6 no-fix combo + obs fix + slower motors), with and without lag 0-3",
+      "algorithm": "TD-MPC2 rate mode, combined recipe, obs fix only, motor tau 10-100 ms",
+      "seeds": "0-9 (both arms; same seeds as w6_combo_nofix)",
+      "env_steps": 1000000,
+      "code": "4155b34",
+      "hardware": "A100 2g.10gb slice",
+      "batch": "batch3/w8_final, w8_final_lag3",
+      "scheduler_job": "10243831-10243839",
+      "question": "Do the wave-7 gains (obs fix, slower-motor training) add up on 10 seeds; is training lag 0-3 worth its gust cost?",
+      "status": "complete 2026-11-23 04:23",
+      "result": "Stress score vs w6_combo_nofix (72 %): w8_final 71 %, -1 [-4, +2]; w8_final_lag3 76 %, +4 [+1, +8] (best on 10 seeds; delay 4 92 %, motor lag 150 ms 100 %, motor lag 200 ms 46 %). Cost: late error 1.70 / 1.99 cm vs 0.92; wind 6 m/s 47 / 36 % vs 77 %. Gains do not add up; two finalists (w6_combo_nofix for precision/wind, w8_final_lag3 for delays/slow motors)."
     }
   ]
 }
