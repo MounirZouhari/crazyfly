@@ -303,7 +303,7 @@ s = content_slide("03 / Reward per step", "Reward at each step of a flight",
                   "which is at most about 0.011 per step, when the drone sits exactly on the target. Later in training, "
                   "the peak is higher, so it gets there faster, and the hovering part is higher, so it sits closer to the "
                   "target.")
-SERIES = [("after 100k", "100000", GREY), ("300k", "300000", ORANGE), ("1M (end)", "1000000", TEAL)]
+SERIES = [("early in training", "100000", GREY), ("middle", "300000", ORANGE), ("finished", "1000000", TEAL)]
 
 
 def xy_chart(slide, x, y, w, h, lo, hi, step, ymin, ymax, yfmt, k, title_y):
@@ -344,9 +344,9 @@ box(s, 5.35, 1.55, 4.55, 5.2)
 text(s, 5.6, 1.72, 4.1, 0.3, "Zoom: hovering part (after 2 s)", size=13, bold=True)
 xy_chart(s, 5.45, 2.05, 4.35, 4.6, 100, 500, 4, 0.0098, 0.0112, "0.0000", 8, "reward at that step")
 takeaway(s, 10.1, 1.55, 2.63, 5.2, "More reward, sooner, as it trains",
-         ["Each line = the same model, saved at 3 moments of its training.",
+         ["Each line = one 10 s test flight, flown by the model early, midway and at the end of its training.",
           "First second: it flies in. Higher peak = it arrives faster.",
-          "Then it hovers: 0.0102 ≈ 8 cm away (100k), 0.0109 ≈ 1 cm (end). Max 0.011."])
+          "Then it hovers: early ≈ 8 cm from the target, finished ≈ 1 cm. Max 0.011."])
 
 # ================================================================ 5. commands
 s = content_slide("04 / Biggest change", "Speaking the drone’s language",
