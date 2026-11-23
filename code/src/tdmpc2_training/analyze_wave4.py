@@ -51,6 +51,15 @@ GROUPS = {
     "w6: precision 0.01/1cm": "w6_prec1_s1",
     "w6: COMBINED": "w6_combo",
     "w6: COMBINED, no fixes": "w6_combo_nofix",
+    "w7: BEST (combo, no fixes, precision)": "w7_best",
+    "w7: best + obs": "w7_best_plus_obs",
+    "w7: best + drop": "w7_best_plus_drop",
+    "w7: best + ent": "w7_best_plus_ent",
+    "w7: best + eps": "w7_best_plus_eps",
+    "w7: best + cont": "w7_best_plus_cont",
+    "w7: best + fresh": "w7_best_plus_fresh",
+    "w7: best, lag 0-3": "w7_best_lag3",
+    "w7: best, motor lag 10-100 ms": "w7_best_mlag",
 }
 EFFECTS = [  # (label, with, without); side arms are seeds 0-4, compared with the same seeds
     ("rate vs torque", "rate", "torque (seeds 0-9)"),
@@ -81,9 +90,18 @@ EFFECTS = [  # (label, with, without); side arms are seeds 0-4, compared with th
     ("COMBINED", "w6: COMBINED", "rate + inner-loop DR"),
     ("COMBINED, no fixes", "w6: COMBINED, no fixes", "rate + inner-loop DR"),
     ("COMBINED vs torque", "w6: COMBINED", "torque (seeds 0-9)"),
+    ("w7 precision in combo", "w7: BEST (combo, no fixes, precision)", "w6: COMBINED, no fixes"),
+    ("w7 + obs", "w7: best + obs", "w7: BEST (combo, no fixes, precision)"),
+    ("w7 + drop", "w7: best + drop", "w7: BEST (combo, no fixes, precision)"),
+    ("w7 + ent", "w7: best + ent", "w7: BEST (combo, no fixes, precision)"),
+    ("w7 + eps", "w7: best + eps", "w7: BEST (combo, no fixes, precision)"),
+    ("w7 + cont", "w7: best + cont", "w7: BEST (combo, no fixes, precision)"),
+    ("w7 + fresh", "w7: best + fresh", "w7: BEST (combo, no fixes, precision)"),
+    ("w7 lag 0-3", "w7: best, lag 0-3", "w7: BEST (combo, no fixes, precision)"),
+    ("w7 motor lag 10-100", "w7: best, motor lag 10-100 ms", "w7: BEST (combo, no fixes, precision)"),
 ]
 SAME_SEEDS = {"torque + wind 0-2", "idr, no LR decay", "idr, no fixes", "idr, smoothness 0.001",
-              "idr, rates +-1 rad/s", "idr, rates +-4 rad/s", "idr, width 128", "idr, 2M steps"} | {g for g in GROUPS if g.startswith("w5: ") or g.startswith("w6: precision")}
+              "idr, rates +-1 rad/s", "idr, rates +-4 rad/s", "idr, width 128", "idr, 2M steps"} | {g for g in GROUPS if g.startswith("w5: ") or g.startswith("w6: precision") or (g.startswith("w7: ") and "BEST" not in g)}
 DISTURBANCES = ["none0", "wind0.5", "wind1", "wind2", "wind3", "gust4", "gust6", "mass1.15", "motor0.9", "delay2",
                 "combined1", "combined2", "motor_lag0.01", "motor_lag0.05", "motor_lag0.1",
                 "loop0.5", "loop0.7", "loop1.5", "loop2", "combined_rate1"]
