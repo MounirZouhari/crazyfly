@@ -400,7 +400,7 @@ s = content_slide("07 / Settings", "Other settings that helped",
                   "and training twice as long didn't help. Putting the helpful ones together took the hard tests from "
                   "51 to 72 percent.")
 rows = [("Slowing learning at the end", 14), ("Bigger network (512)", 10), ("Practise in wind up to 3 m/s", 9),
-        ("32 drones at once (more variety)", 9), ("Slightly wider random physics", 8), ("Planner blends its best plans more evenly", 6),
+        ("32 drones at once (more variety)", 9), ("Slightly wider random physics", 8),
         ("Penalty for jumpy commands", -2), ("Training twice as long", 0)]
 cd = CategoryChartData()
 cd.categories = [r[0] for r in rows]
@@ -502,7 +502,7 @@ text(s, 0.9, 5.85, 11.5, 0.85,
 # ================================================================ 13. the model for the lab
 s = content_slide("11 / The model for the lab", "The model we’re taking to the lab",
                   "This is the model I propose for the lab, and its main settings. It sends thrust and turn speed through "
-                  "the Crazyflie's own controller. The network is 512 wide and remembers the last 5 steps. It plans with "
+                  "the Crazyflie's own controller. The network is 512 wide and remembers the last 5 steps. "
                   "It trained for 1 million steps with 32 drones at once, about 1.2 "
                   "hours, with the learning slowed down over the second half. In practice, the physics changed in every "
                   "flight: weight plus or minus 15 percent, motors plus or minus 10, motor reaction 10 to 50 ms, command "
