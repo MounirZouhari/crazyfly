@@ -341,9 +341,9 @@ box(s, 5.35, 1.55, 4.55, 5.2)
 text(s, 5.6, 1.72, 4.1, 0.3, "Zoom: hovering part (after 2 s)", size=13, bold=True)
 xy_chart(s, 5.45, 2.05, 4.35, 4.6, 100, 500, 4, 0.0098, 0.0112, "0.0000", 8, "reward at that step")
 takeaway(s, 10.1, 1.55, 2.63, 5.2, "More reward, sooner, as it trains",
-         ["First second: it flies in. A higher peak = it arrives faster.",
-          "After that: it hovers. Max ≈ 0.011 when exactly on target.",
-          "Average of 10 runs × 50 flights."])
+         ["Each line = the same model, saved at 3 moments of its training.",
+          "First second: it flies in. Higher peak = it arrives faster.",
+          "Then it hovers: 0.0102 ≈ 8 cm away (100k), 0.0109 ≈ 1 cm (end). Max 0.011."])
 
 # ================================================================ 5. commands
 s = content_slide("04 / Biggest change", "Speaking the drone’s language",
@@ -421,7 +421,8 @@ s = content_slide("06 / Faster training", "Many drones practising at once",
                   "times faster, and past 16 to 32 it doesn't get faster. On the right, the quality: up to 16 to 32 "
                   "drones it's about as good as one drone, the differences are within the noise of 5 runs. At 64 "
                   "drones it gets clearly worse. Crashes stayed low at every size, 2 to 6 percent. This sweep used the "
-                  "older setup; the final model uses 32 drones and passes 100 percent.")
+                  "older setup with the small model. Later I tested 16 against 32 directly in the new setup, and 32 was "
+                  "better on the hard tests by 9 points, so the final model uses 32.")
 text(s, 0.6, 1.4, 12.1, 0.35,
      [[("How it works: ", {"bold": True, "color": INK}),
        ("one model flies all drones at once, each with its own physics, all learning from one shared memory.",
@@ -433,11 +434,11 @@ bar_chart(s, 0.7, 2.4, 5.75, 3.85, ["1", "2", "4", "8", "16", "32", "64", "128"]
           gap=45, overlap=0, size=10, label_size=10)
 text(s, 0.85, 6.3, 5.5, 0.3, "drones at once  ·  16 drones = 3.5× faster", size=12, color=MUTED, align=PP_ALIGN.CENTER)
 box(s, 6.78, 1.95, 5.95, 4.8)
-text(s, 7.03, 2.1, 5.5, 0.3, "Test flights within 10 cm (best saved copy, 5 runs)", size=13, bold=True)
+text(s, 7.03, 2.1, 5.5, 0.3, "Test flights within 10 cm (older setup, 5 runs)", size=13, bold=True)
 bar_chart(s, 6.88, 2.4, 5.75, 3.85, ["1", "2", "4", "8", "16", "32", "64", "128"],
           [("success", (87, 91, 73, 81, 80, 74, 51, 73))], [TEAL], vmax=110, legend=False, gap=45, overlap=0,
           size=10, label_size=10)
-text(s, 7.03, 6.3, 5.5, 0.3, "same up to 16–32  ·  64: worse  ·  crashes 2–6% at every size",
+text(s, 7.03, 6.3, 5.5, 0.3, "older setup: same up to 32, 64 worse  ·  new setup: 32 beat 16 (+9 pts)",
      size=12, color=MUTED, align=PP_ALIGN.CENTER)
 
 # ================================================================ 8. random physics before / after
