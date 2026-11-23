@@ -241,12 +241,14 @@ s.notes_slide.notes_text_frame.text = (
 # ================================================================ 2. where we were
 s = content_slide("01 / Last time", "Where we were on Nov. 2",
                   "Last time, the small model was already safe: from the training area it almost never crashed, 0 to 3 "
-                  "percent. The problem was precision. 78 percent of flights ended within 10 cm of the target, and the "
-                  "others ended a bit farther away, about 7 cm on a typical flight. In a 2 metre per second wind it got "
+                  "percent. The problem was precision. 78 percent of flights ended within 10 cm of the target at the end "
+                  "of training, 97 percent if we kept its best saved copy, because its precision jumped around between "
+                  "saved copies. A typical flight ended about "
+                  "7 cm from the target. In a 2 metre per second wind it got "
                   "pushed away from the target, though it still didn't crash, and training it with random wind and weight made it "
                   "less precise, not more. It also sent motor forces, which the real Crazyflie does not accept over "
                   "the radio.")
-stats = [("78%", "of flights ended within 10 cm", "the rest ended a bit farther away", TEAL),
+stats = [("78%", "of flights ended within 10 cm", "at the end of training (97% with its best saved copy)", TEAL),
          ("6.9 cm", "typical distance from the target", "about one drone-width", NAVY),
          ("1%", "within 10 cm in a 2 m/s wind", "pushed away, but no crashes", RED),
          ("13%", "within 10 cm with random physics", "the pilot made it less precise", ORANGE)]
@@ -265,13 +267,14 @@ text(s, 0.95, 4.85, 11.5, 1.0,
 # ================================================================ 3. what you asked
 s = content_slide("02 / Your feedback", "What you asked for, and what I did",
                   "After the last meeting you asked for three things. First, a plot of the reward at each step of a "
-                  "flight, which is the next slide. Second, a penalty for jumpy commands: I tried two strengths. It made "
-                  "the commands five times smoother, but the drone got worse when commands arrive late or the motors are "
-                  "slow, so I left it out of the final recipe. Third, random physics with small ranges plus a command "
+                  "flight, which is the next slide. Second, a penalty for jumpy commands: I tried two strengths. It works: "
+                  "the commands get five times smoother and it still passes all the normal tests. But the drone got worse "
+                  "when commands arrive late or the motors are slow, so it is off in the final model for now. We can turn "
+                  "it back on if the real motors need smoother commands. Third, random physics with small ranges plus a command "
                   "delay. That one is in, and with the other changes it now works.")
 rows = [("1", "Plot the reward at each step of a flight", "Done", "Next slide. Later training stages earn more reward, sooner.", TEAL),
-        ("2", "Add a penalty for jumpy commands", "Tried",
-         "5× smoother commands, but worse with delays and slow motors. Left out for now.", ORANGE),
+        ("2", "Add a penalty for jumpy commands", "Done",
+         "Works: 5× smoother commands. But worse with delays and slow motors, so it’s off in the final model for now.", ORANGE),
         ("3", "Random physics with small ranges, plus a command delay", "Done",
          "Started small, then a bit wider: weight ±15%, motors ±10%, delay 0–2 steps, wind 0–3 m/s. It works now (slide 8).", TEAL)]
 for i, (n, ask, status, what, col) in enumerate(rows):
@@ -552,7 +555,8 @@ text(s, 9.7, 4.85, 2.8, 1.8,
 # ================================================================ 12. then vs now
 s = content_slide("11 / Summary", "Then vs now",
                   "Putting it together. From the training area, flights ending within 10 cm went from 78 to 100 "
-                  "percent. The typical distance from the target went from about 7 cm to under 1 cm. Wind at 2 metres "
+                  "percent at the end of training. On Nov. 2 we had to pick the best saved copy to get 97; now the "
+                  "end-of-training copy is already at 100, no picking needed. The typical distance from the target went from about 7 cm to under 1 cm. Wind at 2 metres "
                   "per second went from 1 to 100 percent. And on the much harder tests it passes 72 percent, against 47 "
                   "for the hand-tuned PID.")
 pairs = [("Ended within 10 cm", "78%", "100%"), ("Distance from target", "6.9 cm", "0.9 cm"),
@@ -561,7 +565,7 @@ for i, (lab, a, b) in enumerate(pairs):
     x = 0.6 + i * 3.07
     box(s, x, 1.65, 2.85, 3.9)
     text(s, x + 0.3, 1.9, 2.3, 0.4, lab, size=15, bold=True)
-    text(s, x + 0.3, 2.55, 2.3, 0.3, "Nov. 2", size=12, color=MUTED)
+    text(s, x + 0.3, 2.55, 2.3, 0.3, "Nov. 2 (best copy: 97%)" if i == 0 else "Nov. 2", size=12, color=MUTED)
     text(s, x + 0.3, 2.85, 2.3, 0.7, a, size=30, bold=True, color=GREY)
     text(s, x + 0.3, 3.75, 2.3, 0.3, "Now", size=12, color=MUTED)
     text(s, x + 0.3, 4.05, 2.3, 0.8, b, size=38, bold=True, color=TEAL)
