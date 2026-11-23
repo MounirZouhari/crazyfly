@@ -239,14 +239,16 @@ s.notes_slide.notes_text_frame.text = (
 
 # ================================================================ 2. where we were
 s = content_slide("01 / Last time", "Where we were on Nov. 2",
-                  "Last time, the small model was our best. It reached the target in 78% of flights from the training "
-                  "area and stopped about 7 cm away. It broke down in wind of 2 metres per second, and training it with "
-                  "random wind and weight made it much worse, 13%. It also sent motor forces, which the real Crazyflie "
-                  "does not accept over the radio.")
-stats = [("78%", "of flights reached the target", "small model, training area", TEAL),
+                  "Last time, the small model was already safe: from the training area it almost never crashed, 0 to 3 "
+                  "percent. The problem was precision. 78 percent of flights ended within 10 cm of the target, and the "
+                  "others ended a bit farther away, about 7 cm on a typical flight. In a 2 metre per second wind it got "
+                  "pushed away from the target, though it still didn't crash, and training it with random wind and weight made it "
+                  "less precise, not more. It also sent motor forces, which the real Crazyflie does not accept over "
+                  "the radio.")
+stats = [("78%", "of flights ended within 10 cm", "the rest ended a bit farther away", TEAL),
          ("6.9 cm", "typical distance from the target", "about one drone-width", NAVY),
-         ("1%", "success in a 2 m/s wind", "it never felt wind in training", RED),
-         ("13%", "when trained with random physics", "the pilot did not work", ORANGE)]
+         ("1%", "within 10 cm in a 2 m/s wind", "pushed away, but no crashes", RED),
+         ("13%", "within 10 cm with random physics", "the pilot made it less precise", ORANGE)]
 for i, (big, label, small, col) in enumerate(stats):
     x = 0.6 + i * 3.07
     box(s, x, 1.65, 2.85, 2.6)
@@ -255,7 +257,7 @@ for i, (big, label, small, col) in enumerate(stats):
     text(s, x + 0.3, 3.6, 2.3, 0.5, small, size=12, color=MUTED)
 box(s, 0.6, 4.6, 12.13, 1.35, fill=PANEL, line=None)
 text(s, 0.95, 4.85, 11.5, 1.0,
-     [[("And one blocker for a real flight", {"size": 16, "bold": True})],
+     [[("Already safe: it almost never crashed (0–3%). The problems were precision, wind, and one blocker", {"size": 16, "bold": True})],
       [("The model sent raw motor forces. A real Crazyflie only accepts “thrust + how fast to turn” over the radio, "
         "so nothing we had could fly the real drone yet.", {"size": 14, "color": MUTED})]], spacing=8)
 
@@ -473,7 +475,7 @@ s = content_slide("09 / Summary", "Then vs now",
                   "distance from the target went from about 7 cm to under 1 cm. Wind at 2 metres per second went from "
                   "1 to 100 percent. And on the much harder tests it passes 72 to 76 percent, against 47 for the "
                   "hand-tuned PID. Every one of these numbers is an average over 10 training runs.")
-pairs = [("Reached the target", "78%", "100%"), ("Distance from target", "6.9 cm", "0.9 cm"),
+pairs = [("Ended within 10 cm", "78%", "100%"), ("Distance from target", "6.9 cm", "0.9 cm"),
          ("Wind 2 m/s", "1%", "100%"), ("Hard tests (new)", "–", "72–76%")]
 for i, (lab, a, b) in enumerate(pairs):
     x = 0.6 + i * 3.07
