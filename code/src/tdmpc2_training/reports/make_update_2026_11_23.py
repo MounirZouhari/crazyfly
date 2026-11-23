@@ -272,7 +272,7 @@ s = content_slide("02 / Your feedback", "What you asked for, and what I did",
                   "when commands arrive late or the motors are slow, so it is off in the final model for now. We can turn "
                   "it back on if the real motors need smoother commands. Third, random physics with small ranges plus a command "
                   "delay. That one is in, and with the other changes it now works.")
-rows = [("1", "Plot the reward at each step of a flight", "Done", "Next slide. Later training stages earn more reward, sooner.", TEAL),
+rows = [("1", "Plot the reward at each step of a flight", "Done", "Next slide: the reward goes up as it trains.", TEAL),
         ("2", "Add a penalty for jumpy commands", "Done",
          "Works: 5× smoother. Off for now: worse with delays.", ORANGE),
         ("3", "Random physics with small ranges, plus a command delay", "Done",
@@ -294,59 +294,39 @@ for i, (n, ask, status, what, col) in enumerate(rows):
     r.font.color.rgb = TEAL if status == "Done" else RGBColor(0xA8, 0x5E, 0x1A)
     text(s, 7.85, y + 0.25, 4.6, 0.9, what, size=14, color=MUTED, anchor=MSO_ANCHOR.MIDDLE)
 
-# ================================================================ 4. reward per step
-s = content_slide("03 / Reward per step", "Reward at each step of a flight",
-                  "This is the plot you asked for. The x axis is the step of the flight, 50 steps per second, so 500 is "
-                  "the end of the 10 seconds. The y axis is the reward at that step, averaged over 10 training runs and "
-                  "50 test flights each. I show the same model at three points of its training. Most of the reward comes "
-                  "in the first second, while the drone flies to the target. After that it is the hovering reward, "
-                  "which is at most about 0.011 per step, when the drone sits exactly on the target. Later in training, "
-                  "the peak is higher, so it gets there faster, and the hovering part is higher, so it sits closer to the "
-                  "target.")
-SERIES = [("early in training", "100000", GREY), ("middle", "300000", ORANGE), ("finished", "1000000", TEAL)]
-
-
-def xy_chart(slide, x, y, w, h, lo, hi, step, ymin, ymax, yfmt, k, title_y):
-    cd = XyChartData()
-    for name, key, _ in SERIES:
-        ser = cd.add_series(name)
-        v = smooth(CURVES[key], k)
-        for i in range(lo, hi, step):
-            ser.add_data_point(i, v[i])
-    gf = slide.shapes.add_chart(XL_CHART_TYPE.XY_SCATTER_LINES_NO_MARKERS, Inches(x), Inches(y), Inches(w), Inches(h), cd)
-    ch = gf.chart
-    style_chart(ch, legend=True, size=11)
-    ch.value_axis.minimum_scale, ch.value_axis.maximum_scale = ymin, ymax
-    ch.value_axis.tick_labels.number_format = yfmt
-    ch.value_axis.tick_labels.number_format_is_linked = False
-    ch.category_axis.minimum_scale, ch.category_axis.maximum_scale = lo, hi
-    ch.category_axis.major_unit = 100
-    ch.value_axis.has_title = True
-    ch.value_axis.axis_title.text_frame.text = title_y
-    ch.value_axis.axis_title.text_frame.paragraphs[0].runs[0].font.size = Pt(10)
-    ch.value_axis.axis_title.text_frame.paragraphs[0].runs[0].font.bold = False
-    ch.category_axis.has_title = True
-    ch.category_axis.axis_title.text_frame.text = "step of the flight (50 steps = 1 s)"
-    ch.category_axis.axis_title.text_frame.paragraphs[0].runs[0].font.size = Pt(10)
-    ch.category_axis.axis_title.text_frame.paragraphs[0].runs[0].font.bold = False
-    for ser, (_, _, col) in zip(ch.plots[0].series, SERIES):
-        ser.format.line.color.rgb = col
-        ser.format.line.width = Pt(2.25 if col == TEAL else 1.75)
-        ser.smooth = False
-        ser.marker.style = XL_MARKER_STYLE.NONE
-    return ch
-
-
-box(s, 0.6, 1.55, 4.55, 5.2)
-text(s, 0.85, 1.72, 4.1, 0.3, "Whole flight", size=13, bold=True)
-xy_chart(s, 0.7, 2.05, 4.35, 4.6, 0, 500, 2, 0.0, 0.03, "0.000", 1, "reward at that step")
-box(s, 5.35, 1.55, 4.55, 5.2)
-text(s, 5.6, 1.72, 4.1, 0.3, "Zoom: hovering part (after 2 s)", size=13, bold=True)
-xy_chart(s, 5.45, 2.05, 4.35, 4.6, 100, 500, 4, 0.0098, 0.0112, "0.0000", 8, "reward at that step")
-takeaway(s, 10.1, 1.55, 2.63, 5.2, "More reward, sooner, as it trains",
-         ["Each line = one 10 s test flight, flown by the model early, midway and at the end of its training.",
-          "First second: it flies in. Higher peak = it arrives faster.",
-          "Then it hovers: early ≈ 8 cm from the target, finished ≈ 1 cm. Max 0.011."])
+# ================================================================ 4. reward during training
+import json
+RT = json.load(open(HERE / "data" / "reward_training.json"))
+s = content_slide("03 / Reward", "Reward goes up as it trains",
+                  "This is the usual learning curve in reinforcement learning. The bottom axis is how much the model "
+                  "has practised, up to one million steps. The side axis is the reward it collects in one practice "
+                  "flight, averaged over the 10 training runs. At the start it crashes and gets negative reward. It "
+                  "learns fast in the first 100 thousand steps, and then keeps slowly improving until the end.")
+box(s, 0.6, 1.55, 8.6, 5.2)
+text(s, 0.85, 1.72, 8.1, 0.3, "Reward per practice flight during training (final model, average of 10 runs)",
+     size=13, bold=True)
+cd = XyChartData()
+ser = cd.add_series("reward per flight")
+for xk, yv in RT["curve_w6"]:
+    ser.add_data_point(xk, yv)
+gf = s.shapes.add_chart(XL_CHART_TYPE.XY_SCATTER_LINES_NO_MARKERS, Inches(0.7), Inches(2.05), Inches(8.4), Inches(4.3), cd)
+ch = gf.chart
+style_chart(ch, legend=False, size=11)
+ch.value_axis.minimum_scale, ch.value_axis.maximum_scale = -2, 7
+from pptx.enum.chart import XL_AXIS_CROSSES
+ch.value_axis.crosses = XL_AXIS_CROSSES.MINIMUM
+ch.value_axis.major_unit = 1
+ch.category_axis.minimum_scale, ch.category_axis.maximum_scale = 0, 1000
+ch.category_axis.major_unit = 200
+ch.plots[0].series[0].format.line.color.rgb = TEAL
+ch.plots[0].series[0].format.line.width = Pt(3)
+ch.plots[0].series[0].smooth = False
+ch.plots[0].series[0].marker.style = XL_MARKER_STYLE.NONE
+text(s, 0.85, 6.38, 8.1, 0.25, "practice steps (thousands)", size=11, color=MUTED, align=PP_ALIGN.CENTER)
+takeaway(s, 9.4, 1.55, 3.33, 5.2, "It learns, and keeps improving",
+         ["Start: it crashes, negative reward.",
+          "Fast learning in the first 100k steps.",
+          "Then slow, steady gains to the end. No drop at the end anymore."])
 
 # ================================================================ 5. commands
 s = content_slide("04 / Biggest change", "We changed what the model sends to the drone",
@@ -373,53 +353,24 @@ text(s, 5.45, 6.38, 7, 0.25, "* wind 2 m/s + 10% heavier + 10% weaker motors + 4
      size=10, color=MUTED)
 
 # ================================================================ 7. many drones
-import json
-REW = json.load(open(HERE / "data" / "reward_vs_hours.json"))
 s = content_slide("05 / Faster training", "Many drones practising at once",
                   "To run many more experiments, I let several simulated drones practise at the same time. There is "
                   "still one model: it flies all of them, each with its own physics, and it learns from all of them. "
-                  "The chart shows the reward per practice flight against hours of training, for the same model with "
-                  "1, 16 or 32 drones. With 16 or 32 drones it reaches the same reward in about 20 minutes that one "
-                  "drone needs over an hour for, and a full run takes about 1 hour instead of 3.5. This test used the "
-                  "first, smaller setup; the final model uses 32 drones.")
+                  "Left: time for one training run. Right: the reward per flight at the end of training. Same model, "
+                  "5 runs each. More drones: much faster, and the same reward at the end. The final model uses 32.")
 text(s, 0.6, 1.4, 12.1, 0.35,
      [[("How it works: ", {"bold": True, "color": INK}),
-       ("one model flies 32 drones at once, each with its own physics, and learns from all of them.",
+       ("one model flies many drones at once, each with its own physics, and learns from all of them.",
         {"color": MUTED})]], size=14)
-box(s, 0.6, 1.95, 3.6, 4.8, fill=PANEL, line=None)
-text(s, 0.9, 2.2, 3.0, 0.3, "Time for one training run", size=13, bold=True)
-text(s, 0.9, 2.75, 3.0, 0.7, "3.5 h", size=40, bold=True, color=GREY)
-text(s, 0.9, 3.5, 3.0, 0.3, "1 drone", size=13, color=MUTED)
-text(s, 0.9, 4.2, 3.0, 0.7, "1 h", size=48, bold=True, color=TEAL)
-text(s, 0.9, 5.05, 3.0, 0.3, "32 drones at once", size=13, color=MUTED)
-text(s, 0.9, 5.75, 3.0, 0.6, "Same reward, 3.5× sooner", size=13, bold=True, color=INK)
-box(s, 4.45, 1.95, 8.28, 4.8)
-text(s, 4.7, 2.1, 7.8, 0.3, "Reward per practice flight, over hours of training (same model, 5 runs each)",
-     size=13, bold=True)
-cd = XyChartData()
-for name in ("1 drone", "16 drones", "32 drones"):
-    grid, vals = REW[name]
-    ser = cd.add_series(name)
-    for g, v in zip(grid, vals):
-        if v is not None:
-            ser.add_data_point(g, v)
-gf = s.shapes.add_chart(XL_CHART_TYPE.XY_SCATTER_LINES_NO_MARKERS, Inches(4.55), Inches(2.4), Inches(8.08),
-                        Inches(3.85), cd)
-ch = gf.chart
-style_chart(ch, legend=True, size=11)
-ch.value_axis.minimum_scale, ch.value_axis.maximum_scale = 0, 6
-ch.value_axis.major_unit = 1
-ch.category_axis.minimum_scale, ch.category_axis.maximum_scale = 0, 3.6
-ch.category_axis.major_unit = 0.5
-ch.category_axis.tick_labels.number_format = '0.0" h"'
-ch.category_axis.tick_labels.number_format_is_linked = False
-for ser, col in zip(ch.plots[0].series, (GREY, ORANGE, TEAL)):
-    ser.format.line.color.rgb = col
-    ser.format.line.width = Pt(2.5)
-    ser.smooth = False
-    ser.marker.style = XL_MARKER_STYLE.NONE
-text(s, 4.7, 6.3, 7.8, 0.3, "hours of training  ·  16 and 32 drones finish after about 1 h, 1 drone after 3.5 h",
-     size=12, color=MUTED, align=PP_ALIGN.CENTER)
+cats = ["1 drone", "8 drones", "16 drones", "32 drones"]
+box(s, 0.6, 1.95, 5.95, 4.8)
+text(s, 0.85, 2.1, 5.5, 0.3, "Hours for one training run", size=13, bold=True)
+bar_chart(s, 0.7, 2.4, 5.75, 4.2, cats, [("hours", (3.51, 1.29, 1.00, 0.93))], [NAVY], vmax=4, fmt='0.0" h"',
+          legend=False, gap=60, overlap=0, size=11, label_size=12)
+box(s, 6.78, 1.95, 5.95, 4.8)
+text(s, 7.03, 2.1, 5.5, 0.3, "Reward per flight at the end of training", size=13, bold=True)
+bar_chart(s, 6.88, 2.4, 5.75, 4.2, cats, [("reward", (5.29, 5.26, 5.23, 5.18))], [TEAL], vmax=6, fmt='0.0',
+          legend=False, gap=60, overlap=0, size=11, label_size=12)
 
 # ================================================================ 8. random physics before / after
 s = content_slide("06 / Random physics", "Random physics in practice: before vs after",
@@ -450,7 +401,7 @@ s = content_slide("07 / Settings", "Other settings that helped",
                   "and training twice as long didn't help. Putting the helpful ones together took the hard tests from "
                   "51 to 72 percent.")
 rows = [("Slowing learning at the end", 14), ("Bigger network (512)", 10), ("Practise in wind up to 3 m/s", 9),
-        ("32 drones at once (more variety)", 9), ("Slightly wider random physics", 8), ("More decisive planner", 6),
+        ("32 drones at once (more variety)", 9), ("Slightly wider random physics", 8), ("Planner trusts its best plans more", 6),
         ("Penalty for jumpy commands", -2), ("Training twice as long", 0)]
 cd = CategoryChartData()
 cd.categories = [r[0] for r in rows]
@@ -560,7 +511,7 @@ s = content_slide("11 / The model for the lab", "The model we’re taking to the
                   "delays, I also have a run trained with longer delays as a backup.")
 params = [("Commands", "Thrust + turn speed (up to 2 rad/s), through the Crazyflie’s own controller", NAVY),
           ("Model", "Network size 512, remembers the last 5 steps", TEAL),
-          ("Planner", "128 candidate plans, 3 steps ahead, 3 rounds, more decisive (temperature 0.5)", TEAL),
+          ("Planner", "128 candidate plans, 3 steps ahead, 3 rounds, trusts its best plans more", TEAL),
           ("Training", "1M steps, 32 drones at once (~1.2 h), learning slowed over the second half", NAVY),
           ("Random physics", "Weight ±15%, motors ±10%, motor reaction 10–50 ms, delay 0–40 ms, wind 0–3 m/s",
            ORANGE),
