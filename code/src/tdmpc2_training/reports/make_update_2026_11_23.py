@@ -417,28 +417,31 @@ text(s, 8.55, 1.85, 3.9, 4.6,
 s = content_slide("06 / Faster training", "Many drones practising at once",
                   "To run many more experiments, I let several simulated drones practise at the same time. There is "
                   "still one model: it flies all of them, each one gets slightly different physics, and everything they "
-                  "experience goes into one shared memory it learns from. On the left, the time: 16 drones train 3.5 "
-                  "times faster, and past 16 to 32 it doesn't get faster. On the right, the quality: up to 16 to 32 "
-                  "drones it's about as good as one drone, the differences are within the noise of 5 runs. At 64 "
-                  "drones it gets clearly worse. Crashes stayed low at every size, 2 to 6 percent. This sweep used the "
-                  "older setup with the small model. Later I tested 16 against 32 directly in the new setup, and 32 was "
-                  "better on the hard tests by 9 points, so the final model uses 32.")
+                  "experience goes into one shared memory it learns from. On the left, the time, from a first test with "
+                  "the older, smaller setup: 16 drones train 3.5 times faster than one, and past 16 to 32 it doesn't get "
+                  "faster. In that first test, quality stayed about the same up to 32 drones and dropped at 64, so I "
+                  "started with 16. On the right, the test that decided it, in the new setup: same model, same 5 runs, "
+                  "only 16 or 32 drones. Both pass all the normal tests, and 32 passes more of the hard tests, 59 "
+                  "against 50 percent, better in 4 of the 5 runs. It was also a bit faster. It hovered a little farther "
+                  "from the target on the normal tests, 2.1 against 1.6 cm, but the final model, with everything "
+                  "combined, ends at 0.9 cm. So the final model uses 32.")
 text(s, 0.6, 1.4, 12.1, 0.35,
      [[("How it works: ", {"bold": True, "color": INK}),
        ("one model flies all drones at once, each with its own physics, all learning from one shared memory.",
         {"color": MUTED})]], size=14)
 box(s, 0.6, 1.95, 5.95, 4.8)
-text(s, 0.85, 2.1, 5.5, 0.3, "Hours to train 1 million steps", size=13, bold=True)
+text(s, 0.85, 2.1, 5.5, 0.3, "Hours to train 1 million steps (first test, older setup)", size=13, bold=True)
 bar_chart(s, 0.7, 2.4, 5.75, 3.85, ["1", "2", "4", "8", "16", "32", "64", "128"],
           [("hours", (3.51, 2.15, 1.64, 1.29, 1.00, 0.93, 0.90, 0.92))], [NAVY], vmax=4, fmt='0.0', legend=False,
           gap=45, overlap=0, size=10, label_size=10)
-text(s, 0.85, 6.3, 5.5, 0.3, "drones at once  ·  16 drones = 3.5× faster", size=12, color=MUTED, align=PP_ALIGN.CENTER)
+text(s, 0.85, 6.3, 5.5, 0.3, "drones at once  ·  16 drones = 3.5× faster, no gain past 32", size=12, color=MUTED,
+     align=PP_ALIGN.CENTER)
 box(s, 6.78, 1.95, 5.95, 4.8)
-text(s, 7.03, 2.1, 5.5, 0.3, "Test flights within 10 cm (older setup, 5 runs)", size=13, bold=True)
-bar_chart(s, 6.88, 2.4, 5.75, 3.85, ["1", "2", "4", "8", "16", "32", "64", "128"],
-          [("success", (87, 91, 73, 81, 80, 74, 51, 73))], [TEAL], vmax=110, legend=False, gap=45, overlap=0,
-          size=10, label_size=10)
-text(s, 7.03, 6.3, 5.5, 0.3, "older setup: same up to 32, 64 worse  ·  new setup: 32 beat 16 (+9 pts)",
+text(s, 7.03, 2.1, 5.5, 0.3, "New setup: 16 vs 32 drones (same model, same 5 runs)", size=13, bold=True)
+bar_chart(s, 6.88, 2.4, 5.75, 3.85, ["Normal tests", "Hard tests"],
+          [("16 drones", (100, 50)), ("32 drones", (100, 59))], [GREY, TEAL], vmax=115, size=11, label_size=12,
+          gap=80, overlap=-10)
+text(s, 7.03, 6.3, 5.5, 0.3, "32: +9 pts on hard tests (4 of 5 runs better), and 1.0 h vs 1.2 h",
      size=12, color=MUTED, align=PP_ALIGN.CENTER)
 
 # ================================================================ 8. random physics before / after
