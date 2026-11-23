@@ -15,6 +15,7 @@ from pathlib import Path
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData, XyChartData
 from pptx.dml.color import RGBColor
+from pptx.enum.chart import XL_TICK_LABEL_POSITION
 from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION, XL_MARKER_STYLE
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
@@ -378,105 +379,180 @@ bar_chart(s, 5.3, 2.1, 7.3, 4.2, ["Normal tests", "Wind 2 m/s", "Gust 6 m/s", "E
 text(s, 5.45, 6.38, 7, 0.25, "* wind 2 m/s + 10% heavier + 10% weaker motors + 40 ms delay, all together",
      size=10, color=MUTED)
 
-# ================================================================ 6. many drones
-s = content_slide("05 / Faster training", "Many drones practising at once",
+# ================================================================ 6. why commands helped
+s = content_slide("05 / Is it real?", "Why did changing the commands help so much?",
+                  "A jump from 3 to 100 percent looks suspicious, so I checked it. There are three reasons. One: the "
+                  "drone's own controller corrects wobbles 500 times a second, ten times faster than the model decides. "
+                  "Two: in the lab's simulator, the old turning commands are scaled down a lot, about 1000 times weaker "
+                  "than what the real Crazyflie's motors can do, so the old setup was very slow to tilt against wind. Now "
+                  "the turning comes from the four motors at their real strength. Three: the model's job is simpler, it "
+                  "only says which way to tilt. To make sure it's real: it is the same code, training and 10 seeds, only "
+                  "the commands differ; I checked the controller copy against the firmware code with 11 tests; and a "
+                  "plain hand-tuned controller using the same drone controller also holds the 2 metre per second wind. "
+                  "It is still simulation, so the real drone will be the final check.")
+reasons = [("The drone’s own controller is 10× faster",
+            "It corrects wobbles 500× per second. The model only decides 50× per second.", ORANGE),
+           ("The old setup could barely turn",
+            "In the lab’s simulator, the old turning commands were about 1000× weaker than the real motors. "
+            "Now turning comes from the 4 motors at their real strength.", RED),
+           ("The model’s job is simpler",
+            "It only says “tilt this way, this fast”. The balancing is done for it.", TEAL)]
+for i, (h, b, col) in enumerate(reasons):
+    y = 1.6 + i * 1.72
+    box(s, 0.6, y, 7.4, 1.5)
+    circle(s, 0.9, y + 0.45, 0.6, col, str(i + 1), 16)
+    text(s, 1.8, y + 0.22, 5.95, 1.2, [[(h, {"size": 17, "bold": True})], [(b, {"size": 13.5, "color": MUTED})]],
+         spacing=4)
+box(s, 8.25, 1.6, 4.48, 4.94, fill=PANEL, line=None)
+text(s, 8.55, 1.85, 3.9, 4.6,
+     [[("How I checked it’s real", {"size": 16, "bold": True, "color": TEAL})],
+      [("Same code, same training, same 10 seeds. Only the commands differ.", {"size": 13.5})],
+      [("The controller copy matches the Crazyflie firmware code: 11 checks passed (signs, limits, hover, "
+        "40 ms response).", {"size": 13.5})],
+      [("A simple hand-tuned controller using the same drone controller also holds the 2 m/s wind: 100%.",
+        {"size": 13.5})],
+      [("Still simulation: the real drone is the final check.", {"size": 13.5, "bold": True})]], spacing=10)
+
+# ================================================================ 7. many drones
+s = content_slide("06 / Faster training", "Many drones practising at once",
                   "To run many more experiments, I let several simulated drones practise at the same time. There is "
                   "still one model: it flies all of them, each one gets slightly different physics, and everything they "
-                  "experience goes into one shared memory it learns from. Deciding and moving all the drones happens "
-                  "in one go on the GPU, so that part is almost free. The learning itself is not, which is why it stops "
-                  "getting faster after about 16 to 32 drones. With too many drones the model also learns less well, so "
-                  "16 to 32 is the sweet spot: a training run went from about 3.5 hours to about 1 hour.")
-box(s, 0.6, 1.55, 4.6, 5.2, fill=PANEL, line=None)
-text(s, 0.9, 1.8, 4.0, 0.4, "How it works", size=16, bold=True)
-how = [("One model", "flies all the drones at the same time"),
-       ("Each drone is different", "own start, own wind, weight, motors, delay"),
-       ("One shared memory", "every drone’s experience goes in, the model learns from all of it")]
-for i, (h, b) in enumerate(how):
-    y = 2.4 + i * 1.35
-    circle(s, 0.9, y + 0.05, 0.5, [NAVY, TEAL, ORANGE][i], str(i + 1), 14)
-    text(s, 1.6, y, 3.4, 1.2, [[(h, {"size": 15, "bold": True})], [(b, {"size": 13, "color": MUTED})]], spacing=3)
-box(s, 5.4, 1.55, 7.33, 5.2)
-text(s, 5.65, 1.72, 6.9, 0.3, "Hours to train 1 million steps", size=13, bold=True)
-bar_chart(s, 5.5, 2.05, 7.1, 4.0, ["1", "2", "4", "8", "16", "32", "64", "128"],
-          [("hours", (3.51, 2.15, 1.64, 1.29, 1.00, 0.93, 0.90, 0.92))], [TEAL], vmax=4, fmt='0.0', legend=False,
-          gap=45, overlap=0)
-text(s, 5.65, 6.05, 6.9, 0.3, "drones practising at the same time", size=11, color=MUTED, align=PP_ALIGN.CENTER)
-text(s, 5.65, 6.38, 6.9, 0.3, "16 drones: 3.5× faster. Past 16–32, no faster, and learning gets worse.",
-     size=13, bold=True, color=INK, align=PP_ALIGN.CENTER)
+                  "experience goes into one shared memory it learns from. On the left, the time: 16 drones train 3.5 "
+                  "times faster, and past 16 to 32 it doesn't get faster. On the right, the quality: up to 16 to 32 "
+                  "drones it's about as good as one drone, the differences are within the noise of 5 runs. At 64 "
+                  "drones it gets clearly worse. Crashes stayed low at every size, 2 to 6 percent. This sweep used the "
+                  "older setup; the final model uses 32 drones and passes 100 percent.")
+text(s, 0.6, 1.4, 12.1, 0.35,
+     [[("How it works: ", {"bold": True, "color": INK}),
+       ("one model flies all drones at once, each with its own physics, all learning from one shared memory.",
+        {"color": MUTED})]], size=14)
+box(s, 0.6, 1.95, 5.95, 4.8)
+text(s, 0.85, 2.1, 5.5, 0.3, "Hours to train 1 million steps", size=13, bold=True)
+bar_chart(s, 0.7, 2.4, 5.75, 3.85, ["1", "2", "4", "8", "16", "32", "64", "128"],
+          [("hours", (3.51, 2.15, 1.64, 1.29, 1.00, 0.93, 0.90, 0.92))], [NAVY], vmax=4, fmt='0.0', legend=False,
+          gap=45, overlap=0, size=10, label_size=10)
+text(s, 0.85, 6.3, 5.5, 0.3, "drones at once  ·  16 drones = 3.5× faster", size=12, color=MUTED, align=PP_ALIGN.CENTER)
+box(s, 6.78, 1.95, 5.95, 4.8)
+text(s, 7.03, 2.1, 5.5, 0.3, "Test flights within 10 cm (best saved copy, 5 runs)", size=13, bold=True)
+bar_chart(s, 6.88, 2.4, 5.75, 3.85, ["1", "2", "4", "8", "16", "32", "64", "128"],
+          [("success", (87, 91, 73, 81, 80, 74, 51, 73))], [TEAL], vmax=110, legend=False, gap=45, overlap=0,
+          size=10, label_size=10)
+text(s, 7.03, 6.3, 5.5, 0.3, "same up to 16–32  ·  64: worse  ·  crashes 2–6% at every size",
+     size=12, color=MUTED, align=PP_ALIGN.CENTER)
 
-# ================================================================ 7. other things that mattered
-s = content_slide("06 / What else mattered", "Two more changes that made the difference",
-                  "Two more things mattered a lot. First, the models used to get worse near the end of training. They "
-                  "were great around half a million steps and then drifted. Slowing the learning down over the second "
-                  "half fixed that, so the model at the end is now as good as its best moment. Second, a bigger model "
-                  "with more variety in practice: 32 drones, stronger wind up to 3 metres per second, and a bit wider "
-                  "random physics. Each helped a little, and together, also leaving out some code fixes that hurt with these commands, they took the hard-test score from 51 to 72 percent.")
-cards = [("Training no longer forgets", NAVY,
-          "Models used to be great halfway through, then drift. Slowing the learning down in the second half fixed it.",
-          [("Best moment → end, before", "86% → 63%"), ("Best moment → end, after", "96% → 91%")]),
-         ("Bigger model, more variety", TEAL,
-          "Bigger network, 32 drones, practice wind up to 3 m/s, a bit wider random physics. Each helped a little.",
-          [("Hard tests, one change", "+6 to +10 pts"), ("Hard tests, all together", "51% → 72%")])]
-for i, (head, col, body, kv) in enumerate(cards):
-    x = 0.6 + i * 6.17
-    box(s, x, 1.65, 5.96, 4.9)
-    circle(s, x + 0.35, 1.95, 0.55, col, str(i + 1), 16)
-    text(s, x + 1.1, 2.0, 4.6, 0.5, head, size=19, bold=True)
-    text(s, x + 0.35, 2.75, 5.3, 1.2, body, size=14, color=MUTED)
-    for j, (k, v) in enumerate(kv):
-        y = 4.15 + j * 1.1
-        box(s, x + 0.35, y, 5.26, 0.9, fill=PANEL, line=None)
-        text(s, x + 0.6, y + 0.27, 2.9, 0.4, k, size=13, color=MUTED)
-        text(s, x + 3.2, y + 0.18, 2.25, 0.55, v, size=20, bold=True, color=col, align=PP_ALIGN.RIGHT)
-
-# ================================================================ 8. range problem fixed
-s = content_slide("07 / The problem from last time", "Wind, weight and delay: then vs now",
-                  "This is the problem from last time. On November 2, extra weight, weaker motors and delay were fine, "
-                  "but wind of 2 metres per second broke the model, and training with random physics made it worse. "
-                  "Now, with random physics in practice, a command delay in practice, a short memory, the new commands and "
-                  "the calmer end of training, every one of these tests is at 100 percent, including wind of 3 and 4 "
-                  "metres per second. 4 is stronger than anything it practised with.")
+# ================================================================ 8. random physics before / after
+s = content_slide("07 / Random physics", "Random physics in practice: before vs after",
+                  "This is the domain randomisation you asked for. Same model, same training, 5 runs each, the only "
+                  "difference is whether the physics changes a little in every practice flight. With random weight, "
+                  "motor strength and command delay, the model roughly triples its success on those tests. Wind is the "
+                  "exception: it only practised with wind up to 1 metre per second here, so wind didn't improve. "
+                  "Practising with wind up to 3 later fixed that. These are end-of-training numbers from the older setup, "
+                  "before the forgetting was fixed, so the absolute numbers are low: what matters is the difference. "
+                  "On Nov. 2 random physics hurt because the ranges were too wide and the model had no memory of the "
+                  "last few steps. Now the ranges start small and it remembers the last 5 steps.")
 box(s, 0.6, 1.55, 8.6, 5.2)
-text(s, 0.85, 1.72, 8.1, 0.3, "Flights that reached the target (same tests as Nov. 2, 50 starts each)", size=13, bold=True)
+text(s, 0.85, 1.72, 8.1, 0.3, "Flights within 10 cm, same model with and without random physics (5 runs each)",
+     size=13, bold=True)
+bar_chart(s, 0.7, 2.05, 8.4, 4.6, ["No change", "+15% weight", "−10% motors", "40 ms delay", "Gust 2 m/s", "Wind 1 m/s"],
+          [("Without random physics", (26, 22, 22, 21, 24, 39)), ("With random physics", (68, 58, 61, 67, 69, 36))],
+          [GREY, TEAL], vmax=100, size=11, label_size=10)
+takeaway(s, 9.4, 1.55, 3.33, 5.2, "About 3× better on weight, motors and delay",
+         ["Wind didn’t improve: it only practised up to 1 m/s. Practising up to 3 m/s fixed that later.",
+          "Why it works now: small ranges, a delay in practice, and memory of the last 5 steps."])
+
+# ================================================================ 9. settings that helped
+s = content_slide("08 / Settings", "Other settings that helped",
+                  "After that I changed one setting at a time, 5 runs each, and measured the change on the hard tests. "
+                  "Slowing the learning down at the end mattered most: without it, runs drift and some collapse. Then a "
+                  "bigger network, practising in wind up to 3 metres per second, 32 drones at once, slightly wider "
+                  "random physics and a more decisive planner each added 6 to 10 points. The penalty for jumpy commands "
+                  "and training twice as long didn't help. Putting the helpful ones together took the hard tests from "
+                  "51 to 72 percent.")
+rows = [("Slowing learning at the end", 14), ("Bigger network (512)", 10), ("Practise in wind up to 3 m/s", 9),
+        ("32 drones at once", 9), ("Slightly wider random physics", 8), ("More decisive planner", 6),
+        ("Penalty for jumpy commands", -2), ("Training twice as long", 0)]
+cd = CategoryChartData()
+cd.categories = [r[0] for r in rows]
+cd.add_series("points", [r[1] for r in rows])
+box(s, 0.6, 1.55, 8.6, 5.2)
+text(s, 0.85, 1.72, 8.1, 0.3, "Change on the hard tests, one setting at a time (points, 5 runs each)", size=13, bold=True)
+gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(0.7), Inches(2.05), Inches(8.4), Inches(4.6), cd)
+ch = gf.chart
+style_chart(ch, legend=False, size=12)
+ch.has_title = False
+ch.category_axis.reverse_order = True
+ch.category_axis.tick_label_position = XL_TICK_LABEL_POSITION.LOW
+ch.value_axis.minimum_scale, ch.value_axis.maximum_scale = -5, 16
+ch.value_axis.tick_labels.number_format = '+0;-0;0'
+ch.value_axis.tick_labels.number_format_is_linked = False
+pl = ch.plots[0]
+pl.gap_width = 45
+pl.has_data_labels = True
+pl.data_labels.number_format = '+0;-0;0'
+pl.data_labels.number_format_is_linked = False
+pl.data_labels.position = XL_LABEL_POSITION.OUTSIDE_END
+pl.data_labels.font.size = Pt(12)
+pl.data_labels.font.bold = True
+pl.data_labels.font.color.rgb = INK
+for i, (_, v) in enumerate(rows):
+    pt = pl.series[0].points[i]
+    pt.format.fill.solid()
+    pt.format.fill.fore_color.rgb = TEAL if v > 0 else GREY
+box(s, 9.4, 1.55, 3.33, 5.2, fill=PANEL, line=None)
+text(s, 9.7, 1.8, 2.8, 0.3, "All the helpful ones together", size=12, bold=True, color=TEAL)
+text(s, 9.7, 2.25, 2.8, 0.5, "new commands only", size=13, color=MUTED)
+text(s, 9.7, 2.6, 2.8, 0.7, "51%", size=36, bold=True, color=GREY)
+text(s, 9.7, 3.45, 2.8, 0.5, "all together", size=13, color=MUTED)
+text(s, 9.7, 3.8, 2.8, 0.7, "72%", size=40, bold=True, color=TEAL)
+text(s, 9.7, 4.85, 2.8, 1.7, "of the hard tests passed. Grey bars: tried, didn’t help, left out.", size=13, color=MUTED)
+
+# ================================================================ 10. range problem fixed
+s = content_slide("09 / The problem from last time", "Wind, weight and delay: then vs now",
+                  "This is the problem from last time, on the same tests. On November 2, extra weight, weaker motors "
+                  "and delay were fine, but wind of 2 metres per second pushed the model away from the target. Now every "
+                  "one of these tests is at 100 percent, including wind of 3 and 4 metres per second. 4 is stronger "
+                  "than anything it practised with.")
+box(s, 0.6, 1.55, 8.6, 5.2)
+text(s, 0.85, 1.72, 8.1, 0.3, "Flights within 10 cm (same tests as Nov. 2, 50 starts each)", size=13, bold=True)
 bar_chart(s, 0.7, 2.05, 8.4, 4.6, ["No change", "+15% weight", "−10% motors", "40 ms delay", "Wind 1 m/s", "Wind 2 m/s"],
           [("Nov. 2 (small model)", (77, 72, 73, 76, 60, 1)), ("Now", (100, 100, 100, 100, 100, 100))],
           [GREY, TEAL], vmax=115, size=11, label_size=10)
 takeaway(s, 9.4, 1.55, 3.33, 5.2, "The wind limit is gone",
          ["Wind 3 and 4 m/s: 100% too, even though it only practised up to 3.",
-          "Random physics now helps instead of hurting: small ranges, a delay in practice and a short memory."])
+          "Same tests, same 50 starts as on Nov. 2."])
 
-# ================================================================ 9. hard tests vs PID
-s = content_slide("08 / Harder tests", "Much harder tests, against a classic controller",
+# ================================================================ 11. hard tests vs PID
+s = content_slide("10 / Harder tests", "Much harder tests, against a classic controller",
                   "Once everything passed the normal tests, I wrote harder ones, beyond anything it practised with, and "
                   "wrote them down before seeing any results. I compare with a classic PID controller I tuned by hand, "
-                  "with the same built-in rate controller. Our model wins clearly with a heavier drone, weaker motors "
-                  "and strong wind, where the PID fails completely. The PID still wins with very long command delays "
-                  "and it is more precise: 0.3 cm against 0.9 cm. Overall our model passes 72 to 76 percent of the hard "
-                  "tests and the PID 47.")
+                  "using the same drone controller. Our model wins clearly with a heavier drone, weaker motors and "
+                  "strong wind, where the PID fails completely. The PID still wins when commands arrive very late or "
+                  "the motors are very slow, and it is more precise: 0.3 cm against 0.9 cm. Overall our model passes 72 "
+                  "percent of the hard tests and the PID 47.")
 box(s, 0.6, 1.55, 8.6, 5.2)
-text(s, 0.85, 1.72, 8.1, 0.3, "Hard tests: flights that reached the target", size=13, bold=True)
-text(s, 0.85, 6.42, 8.1, 0.25, "* motors that take 150 ms to react (normal is about 20 ms)", size=10, color=MUTED)
+text(s, 0.85, 1.72, 8.1, 0.3, "Hard tests: flights within 10 cm", size=13, bold=True)
 bar_chart(s, 0.7, 2.05, 8.4, 4.3, ["20% heavier", "Motors at 80%", "Wind 5 m/s", "80 ms delay", "Slow motors*"],
-          [("Our model", (100, 97, 100, 58, 33)), ("Our model, delay-trained", (99, 94, 95, 92, 100)),
-           ("Classic PID", (18, 0, 0, 100, 100))], [TEAL, NAVY, ORANGE], vmax=115, size=11, label_size=10,
-          gap=50, overlap=-5)
+          [("Our model", (100, 97, 100, 58, 33)), ("Classic PID", (18, 0, 0, 100, 100))], [TEAL, ORANGE],
+          vmax=115, size=11, label_size=11)
+text(s, 0.85, 6.42, 8.1, 0.25, "* motors that take 150 ms to react (normal is about 20 ms)", size=10, color=MUTED)
 box(s, 9.4, 1.55, 3.33, 5.2, fill=PANEL, line=None)
 text(s, 9.7, 1.8, 2.8, 0.3, "All hard tests together", size=12, bold=True, color=TEAL)
-for i, (num, lab, col) in enumerate([("72–76%", "our model", TEAL), ("47%", "classic PID", ORANGE)]):
+for i, (num, lab, col) in enumerate([("72%", "our model", TEAL), ("47%", "classic PID", ORANGE)]):
     text(s, 9.7, 2.2 + i * 1.3, 2.8, 0.7, num, size=36, bold=True, color=col)
     text(s, 9.7, 2.9 + i * 1.3, 2.8, 0.3, lab, size=13, color=MUTED)
 text(s, 9.7, 4.85, 2.8, 1.8,
      [[("Where the PID still wins", {"size": 13, "bold": True})],
-      [("Long delays, and precision: 0.3 cm vs our 0.9 cm.", {"size": 13, "color": MUTED})]], spacing=4)
+      [("Very late commands, very slow motors, and precision: 0.3 cm vs our 0.9 cm.", {"size": 13, "color": MUTED})]],
+     spacing=4)
 
-# ================================================================ 10. then vs now
-s = content_slide("09 / Summary", "Then vs now",
-                  "Putting it together. From the training area, success went from 78 to 100 percent. The typical "
-                  "distance from the target went from about 7 cm to under 1 cm. Wind at 2 metres per second went from "
-                  "1 to 100 percent. And on the much harder tests it passes 72 to 76 percent, against 47 for the "
-                  "hand-tuned PID. Every one of these numbers is an average over 10 training runs.")
+# ================================================================ 12. then vs now
+s = content_slide("11 / Summary", "Then vs now",
+                  "Putting it together. From the training area, flights ending within 10 cm went from 78 to 100 "
+                  "percent. The typical distance from the target went from about 7 cm to under 1 cm. Wind at 2 metres "
+                  "per second went from 1 to 100 percent. And on the much harder tests it passes 72 percent, against 47 "
+                  "for the hand-tuned PID.")
 pairs = [("Ended within 10 cm", "78%", "100%"), ("Distance from target", "6.9 cm", "0.9 cm"),
-         ("Wind 2 m/s", "1%", "100%"), ("Hard tests (new)", "–", "72–76%")]
+         ("Wind 2 m/s", "1%", "100%"), ("Hard tests (new)", "–", "72%")]
 for i, (lab, a, b) in enumerate(pairs):
     x = 0.6 + i * 3.07
     box(s, x, 1.65, 2.85, 3.9)
@@ -486,43 +562,52 @@ for i, (lab, a, b) in enumerate(pairs):
     text(s, x + 0.3, 3.75, 2.3, 0.3, "Now", size=12, color=MUTED)
     text(s, x + 0.3, 4.05, 2.3, 0.8, b, size=38, bold=True, color=TEAL)
 box(s, 0.6, 5.85, 12.13, 0.85, fill=TEAL_SOFT, line=None)
-text(s, 0.9, 5.85, 11.5, 0.85, "Every number is an average over 10 training runs (11 on Nov. 2). Everything is still in simulation.",
+text(s, 0.9, 5.85, 11.5, 0.85,
+     "Every number is an average over 10 training runs (11 on Nov. 2). Everything is still in simulation.",
      size=15, bold=True, color=TEAL, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
 
-# ================================================================ 11. two versions
-s = content_slide("10 / Final models", "Two final versions, one choice to make",
-                  "The last runs gave two versions, each confirmed on 10 training runs. One is the most precise, it "
-                  "sits under 1 cm from the target and is the best in strong wind. The other practised with longer "
-                  "command delays. It is the toughest when commands arrive late or the motors are slow, but it sits "
-                  "about 2 cm from the target. Which one is right depends on the real drone: how late its commands "
-                  "arrive and how fast its motors react. That is something we can measure in the lab.")
-vers = [("Precise version", TEAL, [("Distance from target", "0.9 cm"), ("Wind 6 m/s", "77%"), ("80 ms delay", "58%"),
-                                    ("Slow motors", "33%")]),
-        ("Tough version", NAVY, [("Distance from target", "2.0 cm"), ("Wind 6 m/s", "36%"), ("80 ms delay", "92%"),
-                                  ("Slow motors", "100%")])]
-for i, (head, col, kv) in enumerate(vers):
-    x = 0.6 + i * 4.15
-    box(s, x, 1.65, 3.95, 4.95)
-    text(s, x + 0.35, 1.9, 3.3, 0.5, head, size=20, bold=True, color=col)
-    for j, (k, v) in enumerate(kv):
-        y = 2.65 + j * 0.95
-        box(s, x + 0.3, y, 3.35, 0.78, fill=PANEL, line=None)
-        text(s, x + 0.55, y + 0.22, 1.9, 0.4, k, size=13, color=MUTED)
-        text(s, x + 2.2, y + 0.14, 1.3, 0.5, v, size=20, bold=True, color=col, align=PP_ALIGN.RIGHT)
-takeaway(s, 9.0, 1.65, 3.73, 4.95, "The real drone decides",
-         ["Both pass 99–100% of the normal tests.",
-          "If the real drone’s commands arrive late or its motors are slow, use the tough one. Otherwise the precise one.",
-          "We can measure both in the lab."])
+# ================================================================ 13. the model for the lab
+s = content_slide("12 / The model for the lab", "The model we’re taking to the lab",
+                  "This is the model I propose for the lab, and its main settings. It sends thrust and turn speed through "
+                  "the Crazyflie's own controller. The network is 512 wide and remembers the last 5 steps. It plans with "
+                  "128 candidate plans, 3 steps ahead. It trained for 1 million steps with 32 drones at once, about 1.2 "
+                  "hours, with the learning slowed down over the second half. In practice, the physics changed in every "
+                  "flight: weight plus or minus 15 percent, motors plus or minus 10, motor reaction 10 to 50 ms, command "
+                  "delay up to 40 ms and wind up to 3 metres per second. The reward is the lab's reward, unchanged. "
+                  "On all 10 training runs it passes 100 percent of the normal tests. If the lab shows much longer "
+                  "delays, I also have a run trained with longer delays as a backup.")
+params = [("Commands", "Thrust + turn speed (up to 2 rad/s), through the Crazyflie’s own controller", NAVY),
+          ("Model", "Network size 512, remembers the last 5 steps", TEAL),
+          ("Planner", "128 candidate plans, 3 steps ahead, 3 rounds, more decisive (temperature 0.5)", TEAL),
+          ("Training", "1M steps, 32 drones at once (~1.2 h), learning slowed over the second half", NAVY),
+          ("Random physics", "Weight ±15%, motors ±10%, motor reaction 10–50 ms, delay 0–40 ms, wind 0–3 m/s",
+           ORANGE),
+          ("Reward", "The lab’s reward, unchanged. No penalty, no bonus.", MUTED)]
+for i, (h, b, col) in enumerate(params):
+    cx = 0.6 + (i % 2) * 4.2
+    cy = 1.55 + (i // 2) * 1.75
+    box(s, cx, cy, 4.0, 1.55)
+    text(s, cx + 0.3, cy + 0.22, 3.4, 1.2, [[(h, {"size": 15, "bold": True, "color": col})],
+                                            [(b, {"size": 13, "color": MUTED})]], spacing=4)
+box(s, 9.1, 1.55, 3.63, 5.05, fill=NAVY, line=None)
+text(s, 9.45, 1.8, 3.0, 4.7,
+     [[("How it does", {"size": 16, "bold": True, "color": WHITE})],
+      [("100%", {"size": 30, "bold": True, "color": WHITE})],
+      [("normal tests, all 10 runs", {"size": 12, "color": RGBColor(0xCA, 0xD5, 0xDF)})],
+      [("0.9 cm", {"size": 30, "bold": True, "color": WHITE})],
+      [("from the target", {"size": 12, "color": RGBColor(0xCA, 0xD5, 0xDF)})],
+      [("72%", {"size": 30, "bold": True, "color": WHITE})],
+      [("hard tests (PID: 47%)", {"size": 12, "color": RGBColor(0xCA, 0xD5, 0xDF)})]], spacing=2)
 
-# ================================================================ 12. next steps
-s = content_slide("11 / Next steps", "Next: try it in the lab",
+# ================================================================ 14. next steps
+s = content_slide("13 / Next steps", "Next: try it in the lab",
                   "The next goal is the lab. First, measure the real drone without flying it: how late commands arrive "
-                  "over the radio, how fast the motors react, and how much thrust each motor command gives. That tells "
-                  "us which version to use. Then, with your approval, short careful test flights. If it does not work, "
-                  "I change one thing at a time, check it in simulation, and try again, so we always know what made "
-                  "the difference.")
+                  "over the radio, how fast the motors react, and how much thrust each motor command gives. Then check "
+                  "those numbers are inside what the model practised with. Then, with your approval, short careful test "
+                  "flights. If it does not work, I change one thing at a time, check it in simulation, and try again, so "
+                  "we always know what made the difference.")
 plan = [("Measure the real drone", "No flying: command delay over the radio, how fast the motors react, thrust per command."),
-        ("Pick the version", "Precise or tough, depending on what we measure."),
+        ("Check it’s inside what it practised", "Delay up to 40 ms, motor reaction 10–50 ms, weight and motors within range."),
         ("Careful first flights", "Short, safe hover tests in the lab, with your approval."),
         ("If it doesn’t work", "Change one thing at a time, check it in simulation, try again.")]
 cols = [NAVY, TEAL, ORANGE, RED]
@@ -531,11 +616,11 @@ for i, (h, b) in enumerate(plan):
     circle(s, 0.6, y + 0.08, 0.55, cols[i], str(i + 1), 16)
     text(s, 1.4, y, 7.3, 1.1, [[(h, {"size": 17, "bold": True})], [(b, {"size": 14, "color": MUTED})]], spacing=3)
 qb = box(s, 9.1, 1.6, 3.63, 3.4, fill=NAVY, line=None)
-text(s, 9.45, 1.9, 3.0, 3.9,
+text(s, 9.45, 1.9, 3.0, 3.0,
      [[("Questions for you", {"size": 18, "bold": True, "color": WHITE})],
       [("Can I start the bench measurements on the lab’s Crazyflie?", {"size": 14, "color": WHITE})],
-      [("Which version should we try first?", {"size": 14, "color": WHITE})],
-      [("What safety setup do you want for the first flights?", {"size": 14, "color": WHITE})]], spacing=12)
+      [("What safety setup do you want for the first flights?", {"size": 14, "color": WHITE})],
+      [("Anything you want changed before the lab?", {"size": 14, "color": WHITE})]], spacing=12)
 box(s, 0.6, 6.25, 12.13, 0.6, fill=TEAL_SOFT, line=None)
 text(s, 0.9, 6.25, 11.5, 0.6, "Goal: see if it flies the real Crazyflie, and if not, find out why, one change at a time.",
      size=15, bold=True, color=TEAL, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
