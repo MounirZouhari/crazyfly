@@ -356,21 +356,20 @@ text(s, 5.45, 6.38, 7, 0.25, "* wind 2 m/s + 10% heavier + 10% weaker motors + 4
 s = content_slide("05 / Faster training", "Many drones practising at once",
                   "To run many more experiments, I let several simulated drones practise at the same time. There is "
                   "still one model: it flies all of them, each with its own physics, and it learns from all of them. "
-                  "Left: time for one training run. Right: the reward per flight at the end of training. Same model, "
-                  "5 runs each. More drones: much faster, and the same reward at the end. The final model uses 32.")
+                  "The chart shows the time for one training run with 1, 8, 16 or 32 drones, same model, 5 runs each. "
+                  "16 to 32 drones are 3.5 times faster, and the model ends up just as good: the reward at the end "
+                  "of training is the same, about 5.2 to 5.3 per flight. The final model uses 32.")
 text(s, 0.6, 1.4, 12.1, 0.35,
      [[("How it works: ", {"bold": True, "color": INK}),
        ("one model flies many drones at once, each with its own physics, and learns from all of them.",
         {"color": MUTED})]], size=14)
 cats = ["1 drone", "8 drones", "16 drones", "32 drones"]
-box(s, 0.6, 1.95, 5.95, 4.8)
-text(s, 0.85, 2.1, 5.5, 0.3, "Hours for one training run", size=13, bold=True)
-bar_chart(s, 0.7, 2.4, 5.75, 4.2, cats, [("hours", (3.51, 1.29, 1.00, 0.93))], [NAVY], vmax=4, fmt='0.0" h"',
-          legend=False, gap=60, overlap=0, size=11, label_size=12)
-box(s, 6.78, 1.95, 5.95, 4.8)
-text(s, 7.03, 2.1, 5.5, 0.3, "Reward per flight at the end of training", size=13, bold=True)
-bar_chart(s, 6.88, 2.4, 5.75, 4.2, cats, [("reward", (5.29, 5.26, 5.23, 5.18))], [TEAL], vmax=6, fmt='0.0',
-          legend=False, gap=60, overlap=0, size=11, label_size=12)
+box(s, 0.6, 1.95, 12.13, 4.8)
+text(s, 0.85, 2.1, 11.6, 0.3, "Hours for one training run (1 million practice steps, same model)", size=13, bold=True)
+bar_chart(s, 0.7, 2.4, 11.9, 3.75, cats, [("hours", (3.51, 1.29, 1.00, 0.93))], [NAVY], vmax=4, fmt='0.0" h"',
+          legend=False, gap=90, overlap=0, size=12, label_size=14)
+text(s, 0.85, 6.2, 11.6, 0.4, "3.5× faster with 16–32 drones, and the model ends up just as good.",
+     size=15, bold=True, color=INK, align=PP_ALIGN.CENTER)
 
 # ================================================================ 8. random physics before / after
 s = content_slide("06 / Random physics", "Random physics in practice: before vs after",
@@ -397,11 +396,11 @@ s = content_slide("07 / Settings", "Other settings that helped",
                   "After that I changed one setting at a time, 5 runs each, and measured the change on the hard tests. "
                   "Slowing the learning down at the end mattered most: without it, runs drift and some collapse. Then a "
                   "bigger network, practising in wind up to 3 metres per second, 32 drones at once, slightly wider "
-                  "random physics and a more decisive planner each added 6 to 10 points. The penalty for jumpy commands "
+                  "random physics each added 8 to 10 points. The penalty for jumpy commands "
                   "and training twice as long didn't help. Putting the helpful ones together took the hard tests from "
                   "51 to 72 percent.")
 rows = [("Slowing learning at the end", 14), ("Bigger network (512)", 10), ("Practise in wind up to 3 m/s", 9),
-        ("32 drones at once (more variety)", 9), ("Slightly wider random physics", 8), ("Planner trusts its best plans more", 6),
+        ("32 drones at once (more variety)", 9), ("Slightly wider random physics", 8), ("Planner blends its best plans more evenly", 6),
         ("Penalty for jumpy commands", -2), ("Training twice as long", 0)]
 cd = CategoryChartData()
 cd.categories = [r[0] for r in rows]
@@ -472,10 +471,11 @@ text(s, 9.7, 1.8, 2.8, 0.3, "All hard tests together", size=12, bold=True, color
 for i, (num, lab, col) in enumerate([("72%", "our model", TEAL), ("47%", "classic PID", ORANGE)]):
     text(s, 9.7, 2.2 + i * 1.3, 2.8, 0.7, num, size=36, bold=True, color=col)
     text(s, 9.7, 2.9 + i * 1.3, 2.8, 0.3, lab, size=13, color=MUTED)
-text(s, 9.7, 4.85, 2.8, 1.8,
-     [[("Where the PID still wins", {"size": 13, "bold": True})],
-      [("Very late commands, very slow motors, and precision: 0.3 cm vs our 0.9 cm.", {"size": 13, "color": MUTED})]],
-     spacing=4)
+text(s, 9.7, 4.55, 2.8, 2.1,
+     [[("Why the PID fails", {"size": 13, "bold": True})],
+      [("Its extra push is capped at ~20% of the weight. Heavier, weaker or windier needs more, so it drifts away.",
+        {"size": 12, "color": MUTED})],
+      [("It wins on delays, slow motors and precision (0.3 cm).", {"size": 12, "color": MUTED})]], spacing=4)
 
 # ================================================================ 12. then vs now
 s = content_slide("10 / Summary", "Then vs now",
@@ -503,7 +503,7 @@ text(s, 0.9, 5.85, 11.5, 0.85,
 s = content_slide("11 / The model for the lab", "The model we’re taking to the lab",
                   "This is the model I propose for the lab, and its main settings. It sends thrust and turn speed through "
                   "the Crazyflie's own controller. The network is 512 wide and remembers the last 5 steps. It plans with "
-                  "128 candidate plans, 3 steps ahead. It trained for 1 million steps with 32 drones at once, about 1.2 "
+                  "It trained for 1 million steps with 32 drones at once, about 1.2 "
                   "hours, with the learning slowed down over the second half. In practice, the physics changed in every "
                   "flight: weight plus or minus 15 percent, motors plus or minus 10, motor reaction 10 to 50 ms, command "
                   "delay up to 40 ms and wind up to 3 metres per second. The reward is the lab's reward, unchanged. "
@@ -511,7 +511,6 @@ s = content_slide("11 / The model for the lab", "The model we’re taking to the
                   "delays, I also have a run trained with longer delays as a backup.")
 params = [("Commands", "Thrust + turn speed (up to 2 rad/s), through the Crazyflie’s own controller", NAVY),
           ("Model", "Network size 512, remembers the last 5 steps", TEAL),
-          ("Planner", "128 candidate plans, 3 steps ahead, 3 rounds, trusts its best plans more", TEAL),
           ("Training", "1M steps, 32 drones at once (~1.2 h), learning slowed over the second half", NAVY),
           ("Random physics", "Weight ±15%, motors ±10%, motor reaction 10–50 ms, delay 0–40 ms, wind 0–3 m/s",
            ORANGE),
