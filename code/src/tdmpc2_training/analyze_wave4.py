@@ -60,6 +60,8 @@ GROUPS = {
     "w7: best + fresh": "w7_best_plus_fresh",
     "w7: best, lag 0-3": "w7_best_lag3",
     "w7: best, motor lag 10-100 ms": "w7_best_mlag",
+    "w8: FINAL (combo + obs + slow motors)": "w8_final",
+    "w8: FINAL + lag 0-3": "w8_final_lag3",
 }
 EFFECTS = [  # (label, with, without); side arms are seeds 0-4, compared with the same seeds
     ("rate vs torque", "rate", "torque (seeds 0-9)"),
@@ -99,6 +101,10 @@ EFFECTS = [  # (label, with, without); side arms are seeds 0-4, compared with th
     ("w7 + fresh", "w7: best + fresh", "w7: BEST (combo, no fixes, precision)"),
     ("w7 lag 0-3", "w7: best, lag 0-3", "w7: BEST (combo, no fixes, precision)"),
     ("w7 motor lag 10-100", "w7: best, motor lag 10-100 ms", "w7: BEST (combo, no fixes, precision)"),
+    ("w8 FINAL vs w6 best", "w8: FINAL (combo + obs + slow motors)", "w6: COMBINED, no fixes"),
+    ("w8 FINAL+lag3 vs w6 best", "w8: FINAL + lag 0-3", "w6: COMBINED, no fixes"),
+    ("w8 lag 0-3 in FINAL", "w8: FINAL + lag 0-3", "w8: FINAL (combo + obs + slow motors)"),
+    ("w8 FINAL vs torque", "w8: FINAL (combo + obs + slow motors)", "torque (seeds 0-9)"),
 ]
 SAME_SEEDS = {"torque + wind 0-2", "idr, no LR decay", "idr, no fixes", "idr, smoothness 0.001",
               "idr, rates +-1 rad/s", "idr, rates +-4 rad/s", "idr, width 128", "idr, 2M steps"} | {g for g in GROUPS if g.startswith("w5: ") or g.startswith("w6: precision") or (g.startswith("w7: ") and "BEST" not in g)}
