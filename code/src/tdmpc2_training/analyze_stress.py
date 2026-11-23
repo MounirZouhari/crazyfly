@@ -70,7 +70,7 @@ def main():
     print("| arm | seeds | stress score, all | shared | median late error (cm) |")
     print("|---|---:|---:|---:|---:|")
     for n, d in sorted(data.items(), key=lambda kv: -np.nanmean(kv[1]["shared"])):
-        allv = f"{np.nanmean(d['all']) * 100:.0f}" if n.startswith(("rate", "idr", "w5", "w6", "w7", "cascaded")) else "-"
+        allv = f"{np.nanmean(d['all']) * 100:.0f}" if n.startswith(("rate", "idr", "w5", "w6", "w7", "w8", "cascaded")) else "-"
         print(f"| {n} | {len(d)} | {allv} | {np.nanmean(d['shared']) * 100:.0f} | {np.nanmean(d['late_cm']):.1f} |")
     print("\nPer condition:")
     print(pd.DataFrame({n: [np.nanmean(d[c]) * 100 if c in d else np.nan for c in conds] for n, d in data.items()},

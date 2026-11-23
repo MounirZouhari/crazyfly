@@ -1,0 +1,12 @@
+# Batch 3, wave 8: config_b3_rate_idr_drwide_mlag (motor time constant 10-100 ms)
+# with command lag 0-3 steps as well. Question: wave 7 showed slower-motor
+# training closes the PID's lead at motor lag 150 ms and lag 0-3 closes it at
+# delay 4 (but costs gusts); do both together, with the observation fix, keep
+# the gust tolerance?
+defaults:
+  - config_b3_rate_idr_drwide_mlag
+  - _self_
+
+env:
+  task:
+    lag_max: 3
