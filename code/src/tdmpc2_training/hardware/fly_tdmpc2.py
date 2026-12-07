@@ -509,4 +509,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import os
+    try:
+        main()
+    finally:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(0)   # the NatNet SDK leaves non-daemon socket threads that would keep Python alive

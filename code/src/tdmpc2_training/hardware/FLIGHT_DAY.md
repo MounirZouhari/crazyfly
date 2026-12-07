@@ -15,7 +15,7 @@ Run everything from the repo root with `.venv/bin/python`.
    sudo udevadm control --reload-rules && sudo udevadm trigger
    ```
    Then unplug the Crazyradio and plug it back in.
-2. NatNet SDK 4.x from https://optitrack.com/support/downloads/developer-tools.html,
+2. NatNet SDK: DONE (4.3, installed Dec 7 in `~/NatNetSDK`). Was: download from https://optitrack.com/support/downloads/developer-tools.html,
    unzipped to `~/NatNetSDK` (the script looks in `~/NatNetSDK/Samples/PythonClient`).
 
 ## In the lab

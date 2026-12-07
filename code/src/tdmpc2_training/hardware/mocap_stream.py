@@ -1,6 +1,7 @@
-# Copied unchanged from github.com/shazia-dewan/multi-agentCrazyflieLift (commit 7f948d6, Dec 5 2026),
+# Copied from github.com/shazia-dewan/multi-agentCrazyflieLift (commit 7f948d6, Dec 5 2026),
 # code/src/hardware_model_testing/mocap_stream.py, written by the lab's MAPPO team (Shazia Dewan et al.).
-# This version always flips policy Y (the older copy mirrored left and right).
+# Changes: start() also works with NatNet SDK 4.3 (run() needs the 'd' thread option);
+# shutdown() gives up after 2 s instead of hanging.
 
 """NatNet listener thread that stores the latest rigid-body pose."""
 
@@ -109,7 +110,12 @@ class NatNetPoseStream:
                 client.rigid_body_listener = listener
             else:
                 client.rigidBodyListener = listener
-            ok = client.run() if hasattr(client, "run") else True
+            if hasattr(client, "run"):
+                import inspect
+                # SDK 4.3's run(thread_option) needs 'd' (data + command threads); SDK 4.5's run() takes none.
+                ok = client.run("d") if inspect.signature(client.run).parameters else client.run()
+            else:
+                ok = True
             if ok is False:
                 raise RuntimeError(
                     "NatNetClient.run() failed. Check Motive streaming, IPs, and unicast."
@@ -161,11 +167,16 @@ class NatNetPoseStream:
         client = self._client
         if client is None:
             return
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
+        def stop():
+            try:   # no stdout redirect here: it is process-wide and would outlive a stuck thread
                 if hasattr(client, "shutdown"):
                     client.shutdown()
                 elif hasattr(client, "stop"):
                     client.stop()
-        except Exception:
-            pass
+            except Exception:
+                pass
+
+        # The SDK's shutdown can block forever joining its socket threads; never let it hang the caller.
+        stopper = threading.Thread(target=stop, daemon=True)
+        stopper.start()
+        stopper.join(timeout=2.0)
