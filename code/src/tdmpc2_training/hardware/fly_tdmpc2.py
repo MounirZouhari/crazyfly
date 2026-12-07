@@ -253,6 +253,12 @@ class SimWorld:
 # ----------------------------------------------------------------------------------------------------------
 # Flight
 # ----------------------------------------------------------------------------------------------------------
+def on_battery():
+    """True when this Linux laptop runs on battery (planner decisions get 3-5x slower)."""
+    on_ac = [Path(f).read_text().strip() for f in Path("/sys/class/power_supply").glob("A*/online")]
+    return bool(on_ac) and "1" not in on_ac
+
+
 def tilt_deg(q_xyzw):
     return float(np.degrees(np.arccos(np.clip(R.from_quat(q_xyzw).as_matrix()[2, 2], -1.0, 1.0))))
 
@@ -293,6 +299,8 @@ def parse_args():
     p.add_argument("--sim-test", action="store_true", help="no hardware: the simulator plays drone and Motive")
     p.add_argument("--sim-true-hover-pct", type=float,
                    help="sim test: the simulated drone really hovers at this %% (tests a wrong --hover-pct guess)")
+    p.add_argument("--allow-battery", action="store_true",
+                   help="fly with the laptop unplugged (the planner gets 3-5x slower on battery)")
     p.add_argument("--yes", action="store_true", help="do not ask for confirmation before take-off")
     return p.parse_args()
 
@@ -313,9 +321,10 @@ def main():
     for _ in range(30):   # time a few decisions after compiling
         controller.decide(DroneState(np.array([0.1, 0.0, 0.8]), np.zeros(3), np.array([1.0, 0, 0, 0]), np.zeros(3)))
     typical = float(np.median(controller.latencies_ms))
-    on_ac = [Path(f).read_text().strip() for f in Path("/sys/class/power_supply").glob("A*/online")]
-    if on_ac and "1" not in on_ac:
-        print("WARNING: the laptop is ON BATTERY. The planner is 3-4x slower on battery: plug it in.")
+    if on_battery():
+        print("WARNING: the laptop is ON BATTERY. The planner is 3-5x slower on battery: plug it in.")
+        if use_planner and not (a.dry_run or a.sim_test or a.allow_battery):
+            sys.exit("Laptop on battery: plug the charger in (or add --mode no_planner, or --allow-battery).")
     print(f"Model ready: compiled in {compile_ms / 1000:.1f} s, {typical:.1f} ms per decision (limit 20 ms)")
     if typical > 16:
         print("WARNING: decisions are slow. Plug the laptop in, close other programs, or use --mode no_planner.")
@@ -356,10 +365,12 @@ def main():
         pos, q, _, _ = pose
         tilt, yaw = tilt_deg(q), yaw_deg(q)
         print(f"Drone at x={pos[0]:.3f} y={pos[1]:.3f} z={pos[2]:.3f} m (floor = 0), yaw {yaw:.0f} deg, tilt {tilt:.1f} deg")
-        if abs(yaw) > 15:
-            sys.exit("Yaw should be near 0: point the nose along Motive +X (or rebuild the rigid body that way).")
         if tilt > 20:
-            sys.exit("Tilt over 20 deg on the table: rebuild the rigid body in Motive.")
+            sys.exit(f"Tilt {tilt:.0f} deg: the drone must sit flat and still on the table (over 150 deg = "
+                     "upside down, or the rigid body was made upside down: rebuild it in Motive).")
+        if abs(yaw) > 15:
+            sys.exit(f"Yaw {yaw:.0f} deg: turn the drone so its nose points along Motive's red +X arrow "
+                     "(yaw must be within 15 deg of 0).")
         if a.level_at_start:
             mocap.level = R.from_quat(q).inv() * R.from_euler("z", yaw, degrees=True)
             print(f"Levelled: removed {tilt:.1f} deg of table tilt")
@@ -400,7 +411,7 @@ def main():
         mocap.touch()
         start = time.perf_counter()
         next_tick = start
-        late_in_row, phase, land_start, stop_reason = 0, "hover", None, None
+        late_in_row, phase, land_start, stop_reason, step_count = 0, "hover", None, None, 0
         last_print = last_warning = -1.0
         while True:
             now = time.perf_counter()
@@ -431,6 +442,8 @@ def main():
                 stop_reason = f"{np.linalg.norm(pos[:2] - hover[:2]):.2f} m sideways from the hover point"
             elif pos[2] > a.max_height:
                 stop_reason = f"height {pos[2]:.2f} m"
+            elif use_planner and not a.allow_battery and not a.sim_test and step_count % 25 == 0 and on_battery():
+                stop_reason = "laptop charger unplugged during the flight"
             elif late_in_row >= 10:
                 stop_reason = "10 late decisions in a row (laptop too slow)"
             elif phase == "land" and (target_z <= rest_z and (not airborne or t - land_start > 4.0)):
@@ -455,6 +468,7 @@ def main():
             pct = float(np.clip(args["thrust_percentage"] * gain, 0.0, a.max_pct))
             if not a.dry_run:
                 radio.send(args["roll"], args["pitch"], args["yawrate"], pct)
+            step_count += 1
 
             loop_ms = 1000 * (time.perf_counter() - now)
             late_in_row = late_in_row + 1 if (loop_ms > 40 and not a.sim_test) else 0
@@ -512,6 +526,9 @@ if __name__ == "__main__":
     import os
     try:
         main()
+    except SystemExit as stop:   # show why it stopped: os._exit below would swallow the message
+        if stop.code not in (None, 0):
+            print(f"\nSTOPPED BEFORE TAKE-OFF: {stop.code}")
     finally:
         sys.stdout.flush()
         sys.stderr.flush()
