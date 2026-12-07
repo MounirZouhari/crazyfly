@@ -204,7 +204,7 @@ class SimWorld:
     """
     LOCK = np.array([0.40, 0.75, -0.30])   # Motive x, y (up), z
 
-    def __init__(self, controller, hover_pct, hold_height):
+    def __init__(self, controller, hover_pct, hold_height, lag=0):
         import jax
         import jax.numpy as jnp
         from hover_task import HoverTask, nominal_dynamics
@@ -213,7 +213,7 @@ class SimWorld:
         opt = controller.options.nominal()
         self.rate_max = np.asarray(opt.rate_max, dtype=np.float64)
         task = HoverTask(opt)
-        dyn = {k: v[0] for k, v in nominal_dynamics(1, motor_tau=opt.motor_tau).items()}
+        dyn = {k: v[0] for k, v in nominal_dynamics(1, lag=lag, motor_tau=opt.motor_tau).items()}
         self.gain = hover_pct / SIM_HOVER_PCT
         floor_to_sim = 1.0 - hold_height               # simulator z = floor z + this
         start = motive_to_policy_position(self.LOCK).astype(np.float64)
@@ -305,6 +305,11 @@ def parse_args():
                    help="the rigid body was made with the drone's BACK along +X: turn its attitude by 180 deg")
     p.add_argument("--level-at-start", action="store_true", help="remove a small tilt measured on the table")
     p.add_argument("--hold-height", type=float, default=1.0, help="hover height above the floor (m)")
+    p.add_argument("--climb-speed", type=float, default=0.3,
+                   help="after lift-off the hover point rises from the lift-off height at this speed (m/s), "
+                        "so the model starts on its target instead of far below it")
+    p.add_argument("--sim-lag", type=int, default=0,
+                   help="--sim-test only: delay the simulated drone's commands by this many 20 ms steps (0-4)")
     p.add_argument("--table-height", type=float, default=0.72, help="take-off table height above the floor (m)")
     p.add_argument("--duration", type=float, default=8.0, help="seconds of hover before landing")
     p.add_argument("--hover-pct", type=float, default=60.0,
@@ -357,7 +362,7 @@ def main():
 
     # Inputs
     if a.sim_test:
-        world = SimWorld(controller, a.sim_true_hover_pct or a.hover_pct, a.hold_height)
+        world = SimWorld(controller, a.sim_true_hover_pct or a.hover_pct, a.hold_height, lag=a.sim_lag)
         stream, radio = world, world
         rb_id = 0
     else:
@@ -446,6 +451,7 @@ def main():
         # (thrust ramp, tilt held at zero) lifts it --takeoff-height first, then the model flies.
         phase = "hover" if (a.dry_run or a.no_takeoff) else "takeoff"
         hover_start = 0.0
+        climb_from = a.hold_height
         rest_attitude = R.from_quat(q)   # take-off holds this attitude (the table may tilt ~2 deg)
         agree = np.zeros((3, 3))   # per axis: sum gyro*mocap, sum gyro^2, sum mocap^2 (steps with rotation)
         agree_n = np.zeros(3, dtype=int)
@@ -471,11 +477,14 @@ def main():
             # Take-off, then the hover point: fixed, then gliding down to the table after --duration.
             if phase == "takeoff" and pos[2] > rest_z + a.takeoff_height:
                 phase, hover_start = "hover", t
-                controller.reset(start_position=pos + MODEL_TARGET - hover)   # fresh memory, in the air
+                climb_from = float(pos[2])
+                controller.reset(start_position=pos + MODEL_TARGET - np.array([hover[0], hover[1], climb_from]))
                 print(f"t={t:5.2f}s lifted off: the model takes over")
             if phase == "hover" and t - hover_start >= a.duration:
                 phase, land_start = "land", t
             target_z = a.hold_height
+            if phase == "hover":
+                target_z = min(a.hold_height, climb_from + a.climb_speed * (t - hover_start))
             if phase == "land":
                 target_z = max(rest_z, a.hold_height - a.land_speed * (t - land_start))
             shift = MODEL_TARGET - np.array([hover[0], hover[1], target_z])
