@@ -311,6 +311,11 @@ def parse_args():
     p.add_argument("--max-tilt", type=float, default=50.0, help="stop motors above this tilt (deg)")
     p.add_argument("--bound", type=float, default=0.8, help="stop motors this far sideways from the hover point (m)")
     p.add_argument("--max-height", type=float, default=1.8, help="stop motors above this height (m)")
+    p.add_argument("--takeoff-height", type=float, default=0.08,
+                   help="a simple level take-off lifts the drone this far off the table before the model takes over (m)")
+    p.add_argument("--takeoff-time", type=float, default=2.5,
+                   help="stop the motors if the drone has not lifted off after this many seconds")
+    p.add_argument("--no-takeoff", action="store_true", help="let the model take off from the table itself")
     p.add_argument("--land-speed", type=float, default=0.25, help="hover point descent speed at the end (m/s)")
     p.add_argument("--min-vbat", type=float, default=3.75, help="warn (do not refuse) below this battery voltage")
     p.add_argument("--dry-run", action="store_true", help="run everything but never start the motors")
@@ -432,7 +437,13 @@ def main():
         mocap.touch()
         start = time.perf_counter()
         next_tick = start
-        late_in_row, phase, land_start, stop_reason, step_count = 0, "hover", None, None, 0
+        late_in_row, land_start, stop_reason, step_count = 0, None, None, 0
+        # The models never practised leaving a table: on the ground their tilt commands wind up the
+        # firmware's rate controller, and the drone flips as it lifts. So a simple level take-off
+        # (thrust ramp, tilt held at zero) lifts it --takeoff-height first, then the model flies.
+        phase = "hover" if (a.dry_run or a.no_takeoff) else "takeoff"
+        hover_start = 0.0
+        start_yaw = R.from_euler("z", yaw_deg(q), degrees=True)
         agree = np.zeros((3, 3))   # per axis: sum gyro*mocap, sum gyro^2, sum mocap^2 (steps with rotation)
         agree_n = np.zeros(3, dtype=int)
         last_agree_print = -1.0
@@ -451,8 +462,12 @@ def main():
                     agree_n[k] += 1
             corr = agree[:, 0] / np.sqrt(agree[:, 1] * agree[:, 2] + 1e-9)
 
-            # Hover point: fixed, then gliding down to the table after --duration.
-            if phase == "hover" and t >= a.duration:
+            # Take-off, then the hover point: fixed, then gliding down to the table after --duration.
+            if phase == "takeoff" and pos[2] > rest_z + a.takeoff_height:
+                phase, hover_start = "hover", t
+                controller.reset(start_position=pos + MODEL_TARGET - hover)   # fresh memory, in the air
+                print(f"t={t:5.2f}s lifted off: the model takes over")
+            if phase == "hover" and t - hover_start >= a.duration:
                 phase, land_start = "land", t
             target_z = a.hold_height
             if phase == "land":
@@ -479,6 +494,9 @@ def main():
                 stop_reason = f"height {pos[2]:.2f} m"
             elif use_planner and not a.allow_battery and not a.sim_test and step_count % 25 == 0 and on_battery():
                 stop_reason = "laptop charger unplugged during the flight"
+            elif phase == "takeoff" and t > a.takeoff_time:
+                stop_reason = (f"did not lift off in {a.takeoff_time:.1f} s: raise --hover-pct by 2-4 "
+                               "(or charge the battery)")
             elif late_in_row >= 10:
                 stop_reason = "10 late decisions in a row (laptop too slow)"
             elif phase == "land" and (target_z <= rest_z and (not airborne or t - land_start > 4.0)):
@@ -495,12 +513,22 @@ def main():
             if stop_reason:
                 break
 
-            state = DroneState(pos + shift, vel, np.array([q[3], q[0], q[1], q[2]]), np.radians(gyro_deg))
-            t0 = time.perf_counter()
-            command = controller.decide(state)                # thrust N + rates in -1..1 (model units)
-            decide_ms = 1000 * (time.perf_counter() - t0)
-            args = controller.to_crazyflie_command(command)  # deg/s and thrust % for the simulated drone
-            pct = float(np.clip(args["thrust_percentage"] * gain, 0.0, a.max_pct))
+            if phase == "takeoff":
+                # Level take-off: tilt rate = -6/s x tilt (body axes), yaw rate 0, thrust from 0.9x to 1.3x
+                # hover over the first second.
+                tilt_vec = np.degrees((start_yaw.inv() * R.from_quat(q)).as_rotvec())
+                rates = np.clip(-6.0 * tilt_vec[:2], -60.0, 60.0)
+                pct = float(np.clip(a.hover_pct * (0.9 + 0.4 * min(1.0, t / 1.0)), 0.0, a.max_pct))
+                command = np.full(4, np.nan)
+                args = {"roll": float(rates[0]), "pitch": float(rates[1]), "yawrate": 0.0}
+                decide_ms = 0.0
+            else:
+                state = DroneState(pos + shift, vel, np.array([q[3], q[0], q[1], q[2]]), np.radians(gyro_deg))
+                t0 = time.perf_counter()
+                command = controller.decide(state)                # thrust N + rates in -1..1 (model units)
+                decide_ms = 1000 * (time.perf_counter() - t0)
+                args = controller.to_crazyflie_command(command)  # deg/s and thrust % for the simulated drone
+                pct = float(np.clip(args["thrust_percentage"] * gain, 0.0, a.max_pct))
             if not a.dry_run:
                 radio.send(args["roll"], args["pitch"], args["yawrate"], pct)
             step_count += 1
@@ -519,7 +547,7 @@ def main():
                     ("OPPOSITE" if corr[k] < -0.5 else "unclear"))) for k in range(3)))
             if t - last_print >= 0.25:
                 last_print = t
-                print(f"t={t:5.2f}s {phase:5s} z={pos[2]:.3f} m  off by {100 * err:5.1f} cm  tilt {tilt:4.1f} deg  "
+                print(f"t={t:5.2f}s {phase:7s} z={pos[2]:.3f} m  off by {100 * err:5.1f} cm  tilt {tilt:4.1f} deg  "
                       f"thrust {pct:4.1f}%  rates {args['roll']:6.1f} {args['pitch']:6.1f} {args['yawrate']:6.1f} deg/s  "
                       f"{decide_ms:4.1f} ms")
 
@@ -548,7 +576,11 @@ def main():
     if a.sim_test:
         import pandas as pd
         d = pd.read_csv(log_path)
-        hover_part = d[(d.phase == "hover") & (d.t > a.duration - 3)]
+        hover_rows = d[d.phase == "hover"]
+        hover_part = hover_rows[hover_rows.t > hover_rows.t.max() - 3]
+        takeoff = d[d.phase == "takeoff"]
+        if len(takeoff):
+            print(f"  take-off: {takeoff.t.max():.2f} s, max tilt {takeoff.tilt_deg.max():.1f} deg")
         print(f"\nSIM TEST: {len(d)} commands, stop reason: {stop_reason}")
         print(f"  hover, last 3 s: off by {100 * hover_part.err_m.mean():.1f} cm on average, "
               f"height {hover_part.z.mean():.3f} m (asked {a.hold_height}), max tilt {d.tilt_deg.max():.0f} deg")
