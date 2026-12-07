@@ -86,13 +86,16 @@ class Mocap:
             self.last_raw, self.last_change = raw, now
             self.history.append((stamp, motive_to_policy_position(xyz).astype(np.float64)))
             self.history = self.history[-12:]
+            fresh = True
+        else:
+            fresh = False      # repeat of a lost body's last pose: no new rotation information
         pos = self.history[-1][1]
         q = motive_to_policy_quaternion(quat).astype(np.float64)
         if self.body_fix is not None:
             q = (R.from_quat(q) * self.body_fix).as_quat()
         if self.level is not None:
             q = (R.from_quat(q) * self.level).as_quat()
-        if not self.q_history or self.q_history[-1][0] != stamp:
+        if fresh:
             self.q_history = (self.q_history + [(stamp, q)])[-12:]
         return pos, q, self.velocity(), now - self.last_change
 
@@ -458,7 +461,9 @@ def main():
             w_mocap = mocap.angular_velocity_deg()
             # Only in the air: rocking on the table legs makes the two disagree falsely.
             for k in range(3):
-                if pos[2] > rest_z + 0.03 and abs(gyro_deg[k]) > 20 and abs(w_mocap[k]) > 20:
+                # and only on a freshly tracked pose: across a tracking gap OptiTrack's rotation is garbage.
+                if (pos[2] > rest_z + 0.03 and frozen < 0.03
+                        and abs(gyro_deg[k]) > 20 and abs(w_mocap[k]) > 20):
                     agree[k] += (gyro_deg[k] * w_mocap[k], gyro_deg[k] ** 2, w_mocap[k] ** 2)
                     agree_n[k] += 1
             corr = agree[:, 0] / np.sqrt(agree[:, 1] * agree[:, 2] + 1e-9)
