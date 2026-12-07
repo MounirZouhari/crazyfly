@@ -70,6 +70,8 @@ class Mocap:
         self.last_raw = None
         self.last_change = None    # laptop time the pose last changed
         self.level = None          # rotation removing the tilt measured on the table (--level-at-start)
+        self.body_fix = None       # --nose-flip: the rigid body's +X is the drone's back
+        self.q_history = []        # (packet time, attitude) for the OptiTrack angular velocity
 
     def read(self):
         """(position, quaternion x y z w, velocity, seconds since the pose last changed) or None."""
@@ -86,9 +88,23 @@ class Mocap:
             self.history = self.history[-12:]
         pos = self.history[-1][1]
         q = motive_to_policy_quaternion(quat).astype(np.float64)
+        if self.body_fix is not None:
+            q = (R.from_quat(q) * self.body_fix).as_quat()
         if self.level is not None:
             q = (R.from_quat(q) * self.level).as_quat()
+        if not self.q_history or self.q_history[-1][0] != stamp:
+            self.q_history = (self.q_history + [(stamp, q)])[-12:]
         return pos, q, self.velocity(), now - self.last_change
+
+    def angular_velocity_deg(self):
+        """Body rotation rate seen by OptiTrack (deg/s, same axes as the gyro), over ~40 ms."""
+        if len(self.q_history) < 2:
+            return np.zeros(3)
+        t1, q1 = self.q_history[-1]
+        for t0, q0 in reversed(self.q_history[:-1]):
+            if t1 - t0 >= 0.04:
+                break
+        return np.degrees((R.from_quat(q0).inv() * R.from_quat(q1)).as_rotvec() / max(t1 - t0, 1e-3))
 
     def touch(self):
         """Start the freeze clock now (call just before take-off)."""
@@ -282,6 +298,8 @@ def parse_args():
     p.add_argument("--mocap-client", default="192.168.50.161", help="this laptop on TP-Link")
     p.add_argument("--mocap-rb-id", type=int, help="drone's Streaming ID in Motive")
     p.add_argument("--mocap-sdk-dir", default=str(Path.home() / "NatNetSDK/Samples/PythonClient"))
+    p.add_argument("--nose-flip", action="store_true",
+                   help="the rigid body was made with the drone's BACK along +X: turn its attitude by 180 deg")
     p.add_argument("--level-at-start", action="store_true", help="remove a small tilt measured on the table")
     p.add_argument("--hold-height", type=float, default=1.0, help="hover height above the floor (m)")
     p.add_argument("--table-height", type=float, default=0.72, help="take-off table height above the floor (m)")
@@ -343,6 +361,8 @@ def main():
         rb_id = a.mocap_rb_id
         radio = Radio(a.uri)
     mocap = Mocap(stream, rb_id)
+    if a.nose_flip:
+        mocap.body_fix = R.from_euler("z", 180, degrees=True)
 
     flight_dir = REPO / "outputs/flights"
     flight_dir.mkdir(parents=True, exist_ok=True)
@@ -413,6 +433,9 @@ def main():
         start = time.perf_counter()
         next_tick = start
         late_in_row, phase, land_start, stop_reason, step_count = 0, "hover", None, None, 0
+        agree = np.zeros((3, 3))   # per axis: sum gyro*mocap, sum gyro^2, sum mocap^2 (steps with rotation)
+        agree_n = np.zeros(3, dtype=int)
+        last_agree_print = -1.0
         last_print = last_warning = -1.0
         while True:
             now = time.perf_counter()
@@ -421,6 +444,12 @@ def main():
             gyro_deg, gyro_age = radio.gyro()
             pos, q, vel, frozen = pose
             tilt = tilt_deg(q)
+            w_mocap = mocap.angular_velocity_deg()
+            for k in range(3):
+                if abs(gyro_deg[k]) > 15 and abs(w_mocap[k]) > 15:
+                    agree[k] += (gyro_deg[k] * w_mocap[k], gyro_deg[k] ** 2, w_mocap[k] ** 2)
+                    agree_n[k] += 1
+            corr = agree[:, 0] / np.sqrt(agree[:, 1] * agree[:, 2] + 1e-9)
 
             # Hover point: fixed, then gliding down to the table after --duration.
             if phase == "hover" and t >= a.duration:
@@ -437,6 +466,11 @@ def main():
                 stop_reason = f"OptiTrack pose frozen for {frozen:.2f} s (drone not tracked)"
             elif gyro_age > 0.25:
                 stop_reason = f"no gyro from the radio for {gyro_age:.2f} s"
+            elif any(agree_n[k] >= 4 and corr[k] < -0.5 for k in range(3)):
+                bad = ", ".join("xyz"[k] for k in range(3) if agree_n[k] >= 4 and corr[k] < -0.5)
+                stop_reason = (f"OptiTrack and the drone's gyro turn opposite ways about {bad}: the rigid body "
+                               f"is turned relative to the drone ({'remove' if a.nose_flip else 'add'} --nose-flip "
+                               "if x and y are both opposite)")
             elif tilt > a.max_tilt:
                 stop_reason = f"tilt {tilt:.0f} deg"
             elif np.linalg.norm(pos[:2] - hover[:2]) > a.bound:
@@ -478,6 +512,11 @@ def main():
                           *np.round(command, 4), f"{args['roll']:.1f}", f"{args['pitch']:.1f}",
                           f"{args['yawrate']:.1f}", f"{pct:.2f}", f"{decide_ms:.2f}", f"{loop_ms:.2f}",
                           f"{getattr(radio, 'vbat', float('nan')):.2f}"])
+            if a.dry_run and agree_n.max() >= 4 and t - last_agree_print >= 2.0:
+                last_agree_print = t
+                print("   axis check (gyro vs OptiTrack): " + "  ".join(
+                    f"{'xyz'[k]}: " + ("not tilted yet" if agree_n[k] < 4 else ("AGREE" if corr[k] > 0.5 else
+                    ("OPPOSITE" if corr[k] < -0.5 else "unclear"))) for k in range(3)))
             if t - last_print >= 0.25:
                 last_print = t
                 print(f"t={t:5.2f}s {phase:5s} z={pos[2]:.3f} m  off by {100 * err:5.1f} cm  tilt {tilt:4.1f} deg  "
