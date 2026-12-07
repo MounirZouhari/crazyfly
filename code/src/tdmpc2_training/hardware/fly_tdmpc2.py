@@ -529,7 +529,7 @@ def main():
                     rates = np.clip(-6.0 * tilt_vec[:2], -60.0, 60.0)
                 else:
                     rates = np.zeros(2)
-                pct = float(np.clip(a.hover_pct * (0.9 + 0.4 * min(1.0, t / 1.0)), 0.0, a.max_pct))
+                pct = float(np.clip(a.hover_pct * (0.85 + 0.3 * min(1.0, t / 1.0)), 0.0, a.max_pct))
                 command = np.full(4, np.nan)
                 args = {"roll": float(rates[0]), "pitch": float(rates[1]), "yawrate": 0.0}
                 decide_ms = 0.0
