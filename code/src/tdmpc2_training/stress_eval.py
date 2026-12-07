@@ -68,7 +68,11 @@ def main():
     p.add_argument("--pid", action="store_true", help="fly the cascaded PID (pid_baseline.py) instead")
     p.add_argument("--out", type=Path, default=None)
     p.add_argument("--overwrite", action="store_true")
+    p.add_argument("--modes", default="planner,plan64x2",
+                   help="comma list of planner (as trained, -> stress/), plan64x2 (-> stress_plan64x2/), "
+                        "policy (policy network alone, the laptop mode, -> stress_policy_only/)")
     a = p.parse_args()
+    modes = a.modes.split(",")
     t0 = time.time()
 
     def fly(agent):
@@ -86,17 +90,21 @@ def main():
         options = run_options(cfg).nominal()
         out = a.out or a.run_dir
         conds = STRESS + (RATE_STRESS if options.control == "rate" else [])
-        tester = TaskFlightTester(options, mpc=True)
+        testers = {True: TaskFlightTester(options, mpc=True), False: TaskFlightTester(options, mpc=False)}
         small = agent.replace(population_size=64, mppi_iterations=2, num_elites=8,
                               policy_prior_samples=min(agent.policy_prior_samples, 16))
         planner = f"planner_{agent.population_size}x{agent.mppi_iterations}"
         print(f"{a.run_dir}: step {step}, seed {cfg.seed}, commands '{options.control}'", flush=True)
-        for name, ag, decision in [("stress", agent, planner), ("stress_plan64x2", small, "planner_64x2")]:
+        jobs = {"planner": ("stress", agent, planner, True),
+                "plan64x2": ("stress_plan64x2", small, "planner_64x2", True),
+                "policy": ("stress_policy_only", agent, "policy_only", False)}
+        for mode in modes:
+            name, ag, decision, mpc = jobs[mode]
             path = out / name / "summary.csv"
             if path.exists() and not a.overwrite:
                 print(f"  {path} exists, skipped")
                 continue
-            run(fly(ag), tester, conds, cfg.seed, step, decision, path)
+            run(fly(ag), testers[mpc], conds, cfg.seed, step, decision, path)
     print(f"done in {(time.time() - t0) / 60:.1f} min")
 
 

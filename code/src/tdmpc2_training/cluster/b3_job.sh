@@ -63,7 +63,8 @@ elif [ "$MODE" = "eval" ]; then
   echo "seed $SEED tested, $(date)"
 elif [ "$MODE" = "stress" ]; then
   # stress_eval.py: harder conditions than task_eval (Nov 22, 2026), final snapshot.
-  $PY $SCRIPTS/stress_eval.py "$RUN_DIR"
+  # STRESS_MODES: planner, plan64x2, policy (policy network alone = the laptop mode), comma separated.
+  $PY $SCRIPTS/stress_eval.py "$RUN_DIR" --modes "${STRESS_MODES:-planner,plan64x2}"
   echo "seed $SEED stress-tested, $(date)"
 else
   echo "unknown MODE $MODE"; exit 1
