@@ -294,7 +294,7 @@ def parse_args():
     p.add_argument("--bound", type=float, default=0.8, help="stop motors this far sideways from the hover point (m)")
     p.add_argument("--max-height", type=float, default=1.8, help="stop motors above this height (m)")
     p.add_argument("--land-speed", type=float, default=0.25, help="hover point descent speed at the end (m/s)")
-    p.add_argument("--min-vbat", type=float, default=3.75, help="refuse to take off below this battery voltage")
+    p.add_argument("--min-vbat", type=float, default=3.75, help="warn (do not refuse) below this battery voltage")
     p.add_argument("--dry-run", action="store_true", help="run everything but never start the motors")
     p.add_argument("--sim-test", action="store_true", help="no hardware: the simulator plays drone and Motive")
     p.add_argument("--sim-true-hover-pct", type=float,
@@ -382,8 +382,9 @@ def main():
             sys.exit("No gyro data from the radio.")
         vbat = getattr(radio, "vbat", float("nan"))
         print(f"Gyro {np.round(gyro_deg, 1)} deg/s, battery {vbat:.2f} V")
-        if not a.sim_test and not a.dry_run and vbat < a.min_vbat:
-            sys.exit(f"Battery {vbat:.2f} V is below {a.min_vbat} V: charge or swap it.")
+        if not a.sim_test and vbat < a.min_vbat:
+            print(f"WARNING: battery {vbat:.2f} V is below {a.min_vbat} V. Flying anyway; the drone may lift "
+                  "weakly, so raise --hover-pct if it does not leave the table.")
 
         rest_z = float(pos[2])                                 # marker height on the table: landing goes back here
         hover = np.array([pos[0], pos[1], a.hold_height])     # hover point, floor frame
