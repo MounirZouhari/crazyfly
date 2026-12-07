@@ -443,7 +443,7 @@ def main():
         # (thrust ramp, tilt held at zero) lifts it --takeoff-height first, then the model flies.
         phase = "hover" if (a.dry_run or a.no_takeoff) else "takeoff"
         hover_start = 0.0
-        start_yaw = R.from_euler("z", yaw_deg(q), degrees=True)
+        rest_attitude = R.from_quat(q)   # take-off holds this attitude (the table may tilt ~2 deg)
         agree = np.zeros((3, 3))   # per axis: sum gyro*mocap, sum gyro^2, sum mocap^2 (steps with rotation)
         agree_n = np.zeros(3, dtype=int)
         last_agree_print = -1.0
@@ -456,8 +456,9 @@ def main():
             pos, q, vel, frozen = pose
             tilt = tilt_deg(q)
             w_mocap = mocap.angular_velocity_deg()
+            # Only in the air: rocking on the table legs makes the two disagree falsely.
             for k in range(3):
-                if abs(gyro_deg[k]) > 15 and abs(w_mocap[k]) > 15:
+                if pos[2] > rest_z + 0.03 and abs(gyro_deg[k]) > 20 and abs(w_mocap[k]) > 20:
                     agree[k] += (gyro_deg[k] * w_mocap[k], gyro_deg[k] ** 2, w_mocap[k] ** 2)
                     agree_n[k] += 1
             corr = agree[:, 0] / np.sqrt(agree[:, 1] * agree[:, 2] + 1e-9)
@@ -481,8 +482,8 @@ def main():
                 stop_reason = f"OptiTrack pose frozen for {frozen:.2f} s (drone not tracked)"
             elif gyro_age > 0.25:
                 stop_reason = f"no gyro from the radio for {gyro_age:.2f} s"
-            elif any(agree_n[k] >= 4 and corr[k] < -0.5 for k in range(3)):
-                bad = ", ".join("xyz"[k] for k in range(3) if agree_n[k] >= 4 and corr[k] < -0.5)
+            elif any(agree_n[k] >= 6 and corr[k] < -0.5 for k in range(3)):
+                bad = ", ".join("xyz"[k] for k in range(3) if agree_n[k] >= 6 and corr[k] < -0.5)
                 stop_reason = (f"OptiTrack and the drone's gyro turn opposite ways about {bad}: the rigid body "
                                f"is turned relative to the drone ({'remove' if a.nose_flip else 'add'} --nose-flip "
                                "if x and y are both opposite)")
@@ -494,6 +495,10 @@ def main():
                 stop_reason = f"height {pos[2]:.2f} m"
             elif use_planner and not a.allow_battery and not a.sim_test and step_count % 25 == 0 and on_battery():
                 stop_reason = "laptop charger unplugged during the flight"
+            elif (phase == "takeoff" and not a.sim_test and t > 0.15
+                  and getattr(radio, "vbat", 9.0) < 3.3):
+                stop_reason = (f"battery fell to {radio.vbat:.2f} V as the motors started: it is empty or worn. "
+                               "Put in a fully charged battery (4.1 V or more at rest).")
             elif phase == "takeoff" and t > a.takeoff_time:
                 stop_reason = (f"did not lift off in {a.takeoff_time:.1f} s: raise --hover-pct by 2-4 "
                                "(or charge the battery)")
@@ -516,8 +521,13 @@ def main():
             if phase == "takeoff":
                 # Level take-off: tilt rate = -6/s x tilt (body axes), yaw rate 0, thrust from 0.9x to 1.3x
                 # hover over the first second.
-                tilt_vec = np.degrees((start_yaw.inv() * R.from_quat(q)).as_rotvec())
-                rates = np.clip(-6.0 * tilt_vec[:2], -60.0, 60.0)
+                # On the table: zero rates (anything else winds up the firmware's rate controller,
+                # since the legs stop the drone turning). Off the table: hold the resting attitude.
+                if pos[2] > rest_z + 0.015:
+                    tilt_vec = np.degrees((rest_attitude.inv() * R.from_quat(q)).as_rotvec())
+                    rates = np.clip(-6.0 * tilt_vec[:2], -60.0, 60.0)
+                else:
+                    rates = np.zeros(2)
                 pct = float(np.clip(a.hover_pct * (0.9 + 0.4 * min(1.0, t / 1.0)), 0.0, a.max_pct))
                 command = np.full(4, np.nan)
                 args = {"roll": float(rates[0]), "pitch": float(rates[1]), "yawrate": 0.0}
