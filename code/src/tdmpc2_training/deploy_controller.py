@@ -110,6 +110,9 @@ class TDMPC2Controller:
                                             num_elites=max(1, plans // 8),
                                             policy_prior_samples=min(self.agent.policy_prior_samples, plans // 4))
         self.use_planner = use_planner
+        # 0: act on the planner's best candidate (as trained); 1: act on its averaged plan, which
+        # eval_smoothing.py found keeps the precision with far fewer commands at their limits.
+        self.mean_weight = 0.0
         from task_eval import run_options
         self.options = run_options(cfg)
         if self.options.obs_command not in ("sent", "latest"):
@@ -149,6 +152,8 @@ class TDMPC2Controller:
         start = time.perf_counter()
         if self.use_planner:
             action, self.plan = self.agent.act(obs, prev_plan=self.plan, deterministic=True, train=False, key=key)
+            if self.mean_weight:
+                action = (1.0 - self.mean_weight) * action + self.mean_weight * self.plan[0][:, 0, :]
         else:
             action, _ = self.agent.act(obs, mpc=False, deterministic=True, train=False, key=key)
         action = np.asarray(action)[0]                  # waits for the device

@@ -1,0 +1,512 @@
+"""Fly a trained TD-MPC2 hover model on a real Crazyflie, with OptiTrack for position.
+
+The model runs on this laptop. Every 20 ms it reads the drone's pose from OptiTrack
+(Motive -> NatNet over the TP-Link Wi-Fi) and its gyro over the Crazyradio, builds the
+same 31-number observation as in training (deploy_controller.py), and sends a thrust +
+body-rate command with cflib send_setpoint_manual(..., rate=True), the command the
+model was trained with (rate_control.py).
+
+The model always believes it hovers at (0, 0, 1). The hover point on the real drone is
+(lock x, lock y, --hold-height): the drone's own x, y when the script starts, and a
+height above the floor. Positions are shifted so that point becomes (0, 0, 1).
+
+Steps, in order (see FLIGHT_DAY.md next to this file):
+
+  1. Simulation test, no hardware at all:
+       python fly_tdmpc2.py --sim-test
+  2. Bench test: OptiTrack + radio on, props on, motors never started. Move the drone
+     by hand and watch the commands:
+       python fly_tdmpc2.py --mocap-rb-id <ID> --mocap-sdk-dir ~/NatNetSDK/Samples/PythonClient --dry-run
+  3. First flight (medium model, small planner, 8 s):
+       python fly_tdmpc2.py --mocap-rb-id <ID> --mocap-sdk-dir ~/NatNetSDK/Samples/PythonClient
+
+Safety (motors stop at once): Ctrl+C, tilt over --max-tilt, more than --bound from the
+hover point sideways, higher than --max-height, OptiTrack pose frozen or missing, radio
+gyro missing, battery too low before take-off, or too many late decisions in a row.
+At the end of --duration the hover point glides down to the table, then motors stop.
+"""
+import argparse
+import csv
+import json
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent.parent / "gpu_training"))
+
+import numpy as np  # noqa: E402
+from scipy.spatial.transform import Rotation as R  # noqa: E402
+
+from motive_frame import motive_to_policy_position, motive_to_policy_quaternion  # noqa: E402
+
+MODELS = {   # the two models picked in the laptop test pack (reports/LAPTOP_PACK.md)
+    "medium": REPO / "outputs/flight_pack/models/medium_w256_seed04",
+    "small": REPO / "outputs/flight_pack/models/small_w128_seed03",
+}
+MODES = {    # name -> (use planner, planner size)
+    "small_planner": (True, "64x2"),
+    "full_planner": (True, None),
+    "no_planner": (False, None),
+}
+SIM_HOVER_PCT = 52.69   # cflib thrust % at which the simulated drone hovers (rate_control.FORCE_POLY)
+MODEL_TARGET = np.array([0.0, 0.0, 1.0])   # constants.TARGET_POS: where every model was trained to hover
+DT = 0.02               # 50 Hz, as in training
+
+
+# ----------------------------------------------------------------------------------------------------------
+# Inputs: OptiTrack pose and radio gyro
+# ----------------------------------------------------------------------------------------------------------
+class Mocap:
+    """Latest OptiTrack pose in the Z-up frame (metres, floor = 0), with a velocity estimate."""
+
+    def __init__(self, stream, rb_id):
+        self.stream, self.rb_id = stream, rb_id
+        self.history = []          # (laptop time, position) of the last new packets
+        self.last_raw = None
+        self.last_change = None    # laptop time the pose last changed
+        self.level = None          # rotation removing the tilt measured on the table (--level-at-start)
+
+    def read(self):
+        """(position, quaternion x y z w, velocity, seconds since the pose last changed) or None."""
+        packed = self.stream.get_raw_pose(self.rb_id)
+        if packed is None:
+            return None
+        xyz, quat, _valid, stamp = packed
+        raw = np.concatenate([xyz, quat])
+        now = time.time()
+        if self.last_raw is None or not np.array_equal(raw, self.last_raw):
+            # Motive 4 keeps streaming the last pose of a lost body, so "changed" = "tracked".
+            self.last_raw, self.last_change = raw, now
+            self.history.append((stamp, motive_to_policy_position(xyz).astype(np.float64)))
+            self.history = self.history[-12:]
+        pos = self.history[-1][1]
+        q = motive_to_policy_quaternion(quat).astype(np.float64)
+        if self.level is not None:
+            q = (R.from_quat(q) * self.level).as_quat()
+        return pos, q, self.velocity(), now - self.last_change
+
+    def touch(self):
+        """Start the freeze clock now (call just before take-off)."""
+        self.last_change = time.time()
+
+    def velocity(self):
+        """Change of position over the last ~40 ms of packets (one-step differences are too noisy)."""
+        if len(self.history) < 2:
+            return np.zeros(3)
+        t1, p1 = self.history[-1]
+        for t0, p0 in reversed(self.history[:-1]):
+            if t1 - t0 >= 0.04:
+                break
+        return (p1 - p0) / max(t1 - t0, 1e-3)
+
+
+class Radio:
+    """Crazyflie link: gyro + battery logs in, rate commands out."""
+
+    def __init__(self, uri):
+        import cflib.crtp
+        from cflib.crazyflie import Crazyflie
+        from cflib.crazyflie.log import LogConfig
+        from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
+        cflib.crtp.init_drivers()
+        print(f"Connecting to {uri} ...")
+        self.scf = SyncCrazyflie(uri, cf=Crazyflie(rw_cache=str(HERE / "cache")))
+        self.scf.open_link()
+        self.cf = self.scf.cf
+        self.gyro_deg = np.zeros(3)
+        self.gyro_time = None
+        self.vbat = float("nan")
+        gyro = LogConfig(name="gyro", period_in_ms=10)
+        for axis in "xyz":
+            gyro.add_variable(f"gyro.{axis}", "float")
+        battery = LogConfig(name="battery", period_in_ms=200)
+        battery.add_variable("pm.vbat", "float")
+        for conf in (gyro, battery):
+            self.cf.log.add_config(conf)
+            conf.data_received_cb.add_callback(self._on_log)
+            conf.start()
+        self.logs = (gyro, battery)
+        print("Radio connected")
+
+    def _on_log(self, _timestamp, data, _conf):
+        if "gyro.x" in data:
+            self.gyro_deg = np.array([data["gyro.x"], data["gyro.y"], data["gyro.z"]], dtype=np.float64)
+            self.gyro_time = time.time()
+        if "pm.vbat" in data:
+            self.vbat = float(data["pm.vbat"])
+
+    def gyro(self):
+        """(body rates in deg/s, seconds since the last gyro packet)."""
+        age = np.inf if self.gyro_time is None else time.time() - self.gyro_time
+        return self.gyro_deg.copy(), age
+
+    def unlock(self):
+        """The firmware ignores thrust until it has seen a zero setpoint (thrust lock)."""
+        if hasattr(self.cf.platform, "send_arming_request"):
+            try:
+                self.cf.platform.send_arming_request(True)
+            except Exception as error:   # older firmware: no arming, nothing to do
+                print(f"(arming request not supported: {error})")
+        for _ in range(5):
+            self.cf.commander.send_setpoint(0, 0, 0, 0)
+            time.sleep(0.02)
+
+    def send(self, roll, pitch, yawrate, pct):
+        self.cf.commander.send_setpoint_manual(roll, pitch, yawrate, pct, rate=True)
+
+    def stop(self):
+        for _ in range(3):
+            self.cf.commander.send_stop_setpoint()
+            time.sleep(0.01)
+
+    def close(self):
+        try:
+            self.stop()
+            for conf in self.logs:
+                conf.stop()
+        finally:
+            self.scf.close_link()
+
+
+# ----------------------------------------------------------------------------------------------------------
+# Simulation stand-ins (--sim-test): same loop, the simulator plays the drone, Motive and the radio
+# ----------------------------------------------------------------------------------------------------------
+class SimWorld:
+    """The rate-command simulator behind a fake Motive stream and a fake radio.
+
+    The simulated drone sits at Motive position LOCK (Y-up), 3 cm above a 0.72 m table, with a
+    real-drone hover thrust of `hover_pct` %: the thrust % the script sends is mapped back to the
+    simulator with the same gain, so the whole chain (axes, offsets, units, gain) is exercised.
+    """
+    LOCK = np.array([0.40, 0.75, -0.30])   # Motive x, y (up), z
+
+    def __init__(self, controller, hover_pct, hold_height):
+        import jax
+        import jax.numpy as jnp
+        from hover_task import HoverTask, nominal_dynamics
+        import rate_control
+        self.jnp, self.rc = jnp, rate_control
+        opt = controller.options.nominal()
+        self.rate_max = np.asarray(opt.rate_max, dtype=np.float64)
+        task = HoverTask(opt)
+        dyn = {k: v[0] for k, v in nominal_dynamics(1, motor_tau=opt.motor_tau).items()}
+        self.gain = hover_pct / SIM_HOVER_PCT
+        floor_to_sim = 1.0 - hold_height               # simulator z = floor z + this
+        start = motive_to_policy_position(self.LOCK).astype(np.float64)
+        self.offset = np.array([start[0], start[1], -floor_to_sim])   # floor frame = sim frame + offset
+        sim_start = jnp.asarray([0.0, 0.0, start[2] - self.offset[2]], jnp.float32)
+        self.sim = jax.jit(lambda key: task.init(key, sim_start, jnp.asarray(MODEL_TARGET, jnp.float32), dyn))(
+            jax.random.PRNGKey(0))
+        self.step_fn = jax.jit(task.step)
+        print("Compiling the simulator (first step is slow on a CPU) ...")
+        self.step_fn(self.sim, jnp.zeros(4, jnp.float32))
+        self.stamp = 0.0           # simulator time: the velocity estimate must see 20 ms per step
+        self.vbat = 4.1
+        self.sent = 0
+
+    # fake NatNet stream
+    def get_raw_pose(self, _rb_id):
+        qpos = np.asarray(self.sim.data.qpos, dtype=np.float64)
+        floor = qpos[:3] + self.offset               # Z-up floor frame
+        motive = np.array([floor[0], floor[2], -floor[1]])   # inverse of motive_to_policy_position
+        w, x, y, z = qpos[3:7]
+        rot_policy = R.from_quat([x, y, z, w]).as_matrix()
+        to_policy = np.diag([1.0, -1.0, 1.0]) @ np.array([[1.0, 0, 0], [0, 0, 1.0], [0, 1.0, 0]])   # F @ P
+        rot_motive = to_policy.T @ rot_policy @ to_policy      # inverse of motive_to_policy_quaternion
+        return motive, R.from_matrix(rot_motive).as_quat(), True, self.stamp
+
+    def wait_for_pose(self, rb_id, timeout_s=8.0):
+        return self.get_raw_pose(rb_id)
+
+    def shutdown(self):
+        pass
+
+    # fake radio
+    def gyro(self):
+        return np.degrees(np.asarray(self.sim.data.qvel[3:6], dtype=np.float64)), 0.0
+
+    def unlock(self):
+        pass
+
+    def send(self, roll, pitch, yawrate, pct):
+        """Undo cflib_manual_args (and the real-drone gain) and advance the simulator by one 20 ms step."""
+        rates = np.radians([roll, pitch, yawrate]) / self.rate_max
+        pwm = self.rc.CFLIB_PWM_LOW + (pct / self.gain) / 100.0 * (self.rc.CFLIB_PWM_HIGH - self.rc.CFLIB_PWM_LOW)
+        thrust = 4.0 * float(self.rc.pwm_to_force(pwm))
+        command = self.jnp.asarray([thrust, *rates], self.jnp.float32)
+        self.sim = self.step_fn(self.sim, command)
+        self.stamp += DT
+        self.sent += 1
+
+    def stop(self):
+        pass
+
+    def close(self):
+        pass
+
+
+# ----------------------------------------------------------------------------------------------------------
+# Flight
+# ----------------------------------------------------------------------------------------------------------
+def tilt_deg(q_xyzw):
+    return float(np.degrees(np.arccos(np.clip(R.from_quat(q_xyzw).as_matrix()[2, 2], -1.0, 1.0))))
+
+
+def yaw_deg(q_xyzw):
+    m = R.from_quat(q_xyzw).as_matrix()
+    return float(np.degrees(np.arctan2(m[1, 0], m[0, 0])))
+
+
+def parse_args():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--model", choices=sorted(MODELS), default="medium",
+                   help="medium = width 256 (first choice), small = width 128 (faster, backup)")
+    p.add_argument("--mode", choices=sorted(MODES), default="small_planner",
+                   help="small_planner (64 plans x 2, recommended), no_planner (fastest), full_planner (too slow here)")
+    p.add_argument("--command", choices=["averaged", "best"], default="averaged",
+                   help="planner modes: act on the averaged plan (smooth) or the best candidate (as trained, jumpy)")
+    p.add_argument("--run-dir", help="fly another trained run folder instead of --model")
+    p.add_argument("--uri", default="radio://0/80/2M/E7E7E7E703", help="Crazyflie radio address")
+    p.add_argument("--mocap-server", default="192.168.50.160", help="Motive PC on TP-Link")
+    p.add_argument("--mocap-client", default="192.168.50.161", help="this laptop on TP-Link")
+    p.add_argument("--mocap-rb-id", type=int, help="drone's Streaming ID in Motive")
+    p.add_argument("--mocap-sdk-dir", default=str(Path.home() / "NatNetSDK/Samples/PythonClient"))
+    p.add_argument("--level-at-start", action="store_true", help="remove a small tilt measured on the table")
+    p.add_argument("--hold-height", type=float, default=1.0, help="hover height above the floor (m)")
+    p.add_argument("--table-height", type=float, default=0.72, help="take-off table height above the floor (m)")
+    p.add_argument("--duration", type=float, default=8.0, help="seconds of hover before landing")
+    p.add_argument("--hover-pct", type=float, default=60.0,
+                   help="cflib thrust %% at which THIS drone hovers (lab: ~64 on a fresh battery). "
+                        "Too low = does not lift; too high = climbs. Change by 2 at a time.")
+    p.add_argument("--max-pct", type=float, default=85.0, help="never send more thrust %% than this")
+    p.add_argument("--max-tilt", type=float, default=50.0, help="stop motors above this tilt (deg)")
+    p.add_argument("--bound", type=float, default=0.8, help="stop motors this far sideways from the hover point (m)")
+    p.add_argument("--max-height", type=float, default=1.8, help="stop motors above this height (m)")
+    p.add_argument("--land-speed", type=float, default=0.25, help="hover point descent speed at the end (m/s)")
+    p.add_argument("--min-vbat", type=float, default=3.75, help="refuse to take off below this battery voltage")
+    p.add_argument("--dry-run", action="store_true", help="run everything but never start the motors")
+    p.add_argument("--sim-test", action="store_true", help="no hardware: the simulator plays drone and Motive")
+    p.add_argument("--sim-true-hover-pct", type=float,
+                   help="sim test: the simulated drone really hovers at this %% (tests a wrong --hover-pct guess)")
+    p.add_argument("--yes", action="store_true", help="do not ask for confirmation before take-off")
+    return p.parse_args()
+
+
+def main():
+    a = parse_args()
+    run_dir = Path(a.run_dir) if a.run_dir else MODELS[a.model]
+    use_planner, plan = MODES[a.mode]
+    gain = a.hover_pct / SIM_HOVER_PCT
+
+    print(f"Loading {run_dir.name} ({a.mode}) ...")
+    from deploy_controller import DroneState, TDMPC2Controller
+    controller = TDMPC2Controller(run_dir, use_planner=use_planner, plan=plan)
+    controller.mean_weight = 1.0 if (use_planner and a.command == "averaged") else 0.0
+    if controller.options.control != "rate":
+        sys.exit("This run was trained with torque commands; only rate-command runs can fly.")
+    compile_ms = controller.warm_up()
+    for _ in range(30):   # time a few decisions after compiling
+        controller.decide(DroneState(np.array([0.1, 0.0, 0.8]), np.zeros(3), np.array([1.0, 0, 0, 0]), np.zeros(3)))
+    typical = float(np.median(controller.latencies_ms))
+    on_ac = [Path(f).read_text().strip() for f in Path("/sys/class/power_supply").glob("A*/online")]
+    if on_ac and "1" not in on_ac:
+        print("WARNING: the laptop is ON BATTERY. The planner is 3-4x slower on battery: plug it in.")
+    print(f"Model ready: compiled in {compile_ms / 1000:.1f} s, {typical:.1f} ms per decision (limit 20 ms)")
+    if typical > 16:
+        print("WARNING: decisions are slow. Plug the laptop in, close other programs, or use --mode no_planner.")
+
+    # Inputs
+    if a.sim_test:
+        world = SimWorld(controller, a.sim_true_hover_pct or a.hover_pct, a.hold_height)
+        stream, radio = world, world
+        rb_id = 0
+    else:
+        if a.mocap_rb_id is None:
+            sys.exit("Pass --mocap-rb-id (the drone's Streaming ID in Motive).")
+        from mocap_stream import NatNetPoseStream
+        stream = NatNetPoseStream(a.mocap_server, a.mocap_client, sdk_dir=a.mocap_sdk_dir)
+        stream.start()
+        rb_id = a.mocap_rb_id
+        radio = Radio(a.uri)
+    mocap = Mocap(stream, rb_id)
+
+    flight_dir = REPO / "outputs/flights"
+    flight_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    tag = "sim" if a.sim_test else ("dry" if a.dry_run else "flight")
+    log_path = flight_dir / f"{stamp}_{tag}_{run_dir.name}_{a.mode}_{a.command}.csv"
+    (flight_dir / f"{stamp}_{tag}_settings.json").write_text(json.dumps(
+        {**vars(a), "run_dir": str(run_dir), "gain": gain, "compile_ms": compile_ms, "decision_ms": typical}, indent=2))
+
+    motors_on = False
+    log_file = None
+    stop_reason = None
+    try:
+        # Pre-flight checks -----------------------------------------------------------------------------
+        stream.wait_for_pose(rb_id)
+        time.sleep(0.3)
+        pose = mocap.read()
+        if pose is None:
+            sys.exit("No OptiTrack pose.")
+        pos, q, _, _ = pose
+        tilt, yaw = tilt_deg(q), yaw_deg(q)
+        print(f"Drone at x={pos[0]:.3f} y={pos[1]:.3f} z={pos[2]:.3f} m (floor = 0), yaw {yaw:.0f} deg, tilt {tilt:.1f} deg")
+        if abs(yaw) > 15:
+            sys.exit("Yaw should be near 0: point the nose along Motive +X (or rebuild the rigid body that way).")
+        if tilt > 20:
+            sys.exit("Tilt over 20 deg on the table: rebuild the rigid body in Motive.")
+        if a.level_at_start:
+            mocap.level = R.from_quat(q).inv() * R.from_euler("z", yaw, degrees=True)
+            print(f"Levelled: removed {tilt:.1f} deg of table tilt")
+        if not a.sim_test and abs(pos[2] - a.table_height) > 0.15:
+            print(f"NOTE: drone height {pos[2]:.2f} m is not near --table-height {a.table_height} m.")
+        time.sleep(0.5)
+        gyro_deg, age = radio.gyro()
+        if age > 0.5:
+            sys.exit("No gyro data from the radio.")
+        vbat = getattr(radio, "vbat", float("nan"))
+        print(f"Gyro {np.round(gyro_deg, 1)} deg/s, battery {vbat:.2f} V")
+        if not a.sim_test and not a.dry_run and vbat < a.min_vbat:
+            sys.exit(f"Battery {vbat:.2f} V is below {a.min_vbat} V: charge or swap it.")
+
+        rest_z = float(pos[2])                                 # marker height on the table: landing goes back here
+        hover = np.array([pos[0], pos[1], a.hold_height])     # hover point, floor frame
+        shift = MODEL_TARGET - hover                           # floor frame -> model frame
+        print(f"Hover point x={hover[0]:.3f} y={hover[1]:.3f} z={hover[2]:.2f}; "
+              f"thrust gain {gain:.3f} (hover {a.hover_pct:.0f}%), max {a.max_pct:.0f}%")
+        print(f"Will hover {a.duration:.0f} s, then glide down to the table at {a.land_speed} m/s.")
+        if not (a.dry_run or a.sim_test or a.yes):
+            if input('Area clear, spotter ready? Type "fly" to start: ').strip().lower() != "fly":
+                sys.exit("Not flying.")
+
+        controller.reset(start_position=pos + shift)
+        if not a.dry_run:
+            radio.unlock()
+            motors_on = True
+        print("DRY RUN: nothing is sent to the motors." if a.dry_run else "Motors on. Ctrl+C stops them at once.")
+
+        # Control loop ----------------------------------------------------------------------------------
+        fields = ["t", "phase", "x", "y", "z", "vx", "vy", "vz", "qx", "qy", "qz", "qw", "gx", "gy", "gz",
+                  "target_z", "err_m", "tilt_deg", "thrust_N", "rate_x", "rate_y", "rate_z",
+                  "roll_dps", "pitch_dps", "yaw_dps", "pct", "decide_ms", "loop_ms", "vbat"]
+        log_file = open(log_path, "w", newline="")
+        log = csv.writer(log_file)
+        log.writerow(fields)
+        mocap.touch()
+        start = time.perf_counter()
+        next_tick = start
+        late_in_row, phase, land_start, stop_reason = 0, "hover", None, None
+        last_print = last_warning = -1.0
+        while True:
+            now = time.perf_counter()
+            t = radio.stamp if a.sim_test else now - start   # sim test: simulated time (compiles pause the wall clock)
+            pose = mocap.read()
+            gyro_deg, gyro_age = radio.gyro()
+            pos, q, vel, frozen = pose
+            tilt = tilt_deg(q)
+
+            # Hover point: fixed, then gliding down to the table after --duration.
+            if phase == "hover" and t >= a.duration:
+                phase, land_start = "land", t
+            target_z = a.hold_height
+            if phase == "land":
+                target_z = max(rest_z, a.hold_height - a.land_speed * (t - land_start))
+            shift = MODEL_TARGET - np.array([hover[0], hover[1], target_z])
+            err = float(np.linalg.norm(pos - np.array([hover[0], hover[1], target_z])))
+
+            # Safety: any of these stops the motors at once.
+            airborne = pos[2] > rest_z + 0.04
+            if frozen > 0.25 and t > 0.5:   # a drone resting on the table may stream an identical pose
+                stop_reason = f"OptiTrack pose frozen for {frozen:.2f} s (drone not tracked)"
+            elif gyro_age > 0.25:
+                stop_reason = f"no gyro from the radio for {gyro_age:.2f} s"
+            elif tilt > a.max_tilt:
+                stop_reason = f"tilt {tilt:.0f} deg"
+            elif np.linalg.norm(pos[:2] - hover[:2]) > a.bound:
+                stop_reason = f"{np.linalg.norm(pos[:2] - hover[:2]):.2f} m sideways from the hover point"
+            elif pos[2] > a.max_height:
+                stop_reason = f"height {pos[2]:.2f} m"
+            elif late_in_row >= 10:
+                stop_reason = "10 late decisions in a row (laptop too slow)"
+            elif phase == "land" and (target_z <= rest_z and (not airborne or t - land_start > 4.0)):
+                stop_reason = "landed"
+            if a.dry_run:
+                if stop_reason and stop_reason != "landed" and t - last_warning > 1.0:
+                    print(f"   (dry run) would stop the motors: {stop_reason}")
+                    last_warning = t
+                stop_reason = None
+                phase = "hover"
+                if t >= a.duration:
+                    stop_reason = "dry run finished"
+                    break
+            if stop_reason:
+                break
+
+            state = DroneState(pos + shift, vel, np.array([q[3], q[0], q[1], q[2]]), np.radians(gyro_deg))
+            t0 = time.perf_counter()
+            command = controller.decide(state)                # thrust N + rates in -1..1 (model units)
+            decide_ms = 1000 * (time.perf_counter() - t0)
+            args = controller.to_crazyflie_command(command)  # deg/s and thrust % for the simulated drone
+            pct = float(np.clip(args["thrust_percentage"] * gain, 0.0, a.max_pct))
+            if not a.dry_run:
+                radio.send(args["roll"], args["pitch"], args["yawrate"], pct)
+
+            loop_ms = 1000 * (time.perf_counter() - now)
+            late_in_row = late_in_row + 1 if (loop_ms > 40 and not a.sim_test) else 0
+            log.writerow([f"{t:.4f}", phase, *np.round(pos, 4), *np.round(vel, 4), *np.round(q, 5),
+                          *np.round(gyro_deg, 2), f"{target_z:.3f}", f"{err:.4f}", f"{tilt:.2f}",
+                          *np.round(command, 4), f"{args['roll']:.1f}", f"{args['pitch']:.1f}",
+                          f"{args['yawrate']:.1f}", f"{pct:.2f}", f"{decide_ms:.2f}", f"{loop_ms:.2f}",
+                          f"{getattr(radio, 'vbat', float('nan')):.2f}"])
+            if t - last_print >= 0.25:
+                last_print = t
+                print(f"t={t:5.2f}s {phase:5s} z={pos[2]:.3f} m  off by {100 * err:5.1f} cm  tilt {tilt:4.1f} deg  "
+                      f"thrust {pct:4.1f}%  rates {args['roll']:6.1f} {args['pitch']:6.1f} {args['yawrate']:6.1f} deg/s  "
+                      f"{decide_ms:4.1f} ms")
+
+            if a.sim_test:
+                continue                      # the simulator advances one 20 ms step per command
+            next_tick += DT
+            pause = next_tick - time.perf_counter()
+            if pause > 0:
+                time.sleep(pause)
+            else:
+                next_tick = time.perf_counter()   # late: do not try to catch up
+    except KeyboardInterrupt:
+        stop_reason = "Ctrl+C"
+    finally:
+        if motors_on:
+            radio.stop()
+        if log_file is not None:
+            log_file.close()
+        print(f"\nMotors stopped: {stop_reason}")
+        try:
+            radio.close()
+        finally:
+            stream.shutdown()
+        print(f"Flight log: {log_path}")
+
+    if a.sim_test:
+        import pandas as pd
+        d = pd.read_csv(log_path)
+        hover_part = d[(d.phase == "hover") & (d.t > a.duration - 3)]
+        print(f"\nSIM TEST: {len(d)} commands, stop reason: {stop_reason}")
+        print(f"  hover, last 3 s: off by {100 * hover_part.err_m.mean():.1f} cm on average, "
+              f"height {hover_part.z.mean():.3f} m (asked {a.hold_height}), max tilt {d.tilt_deg.max():.0f} deg")
+        rates = hover_part[["rate_x", "rate_y", "rate_z"]].to_numpy()
+        print(f"  commands at their limit in hover: rates {100 * np.mean(np.abs(rates) > 0.99):.0f}%, "
+              f"thrust {100 * np.mean((hover_part.thrust_N < 0.001) | (hover_part.thrust_N > 0.349)):.0f}%; "
+              f"thrust change per step {hover_part.pct.diff().abs().mean():.1f} points")
+        print(f"  thrust in hover {hover_part.pct.mean():.1f}% (asked hover {a.hover_pct:.0f}%), "
+              f"final height {d.z.iloc[-1]:.3f} m (table {a.table_height})")
+        ok = stop_reason == "landed" and hover_part.err_m.mean() < 0.05
+        print("  PASS" if ok else "  FAIL")
+
+
+if __name__ == "__main__":
+    main()
