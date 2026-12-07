@@ -495,10 +495,6 @@ def main():
                 stop_reason = f"height {pos[2]:.2f} m"
             elif use_planner and not a.allow_battery and not a.sim_test and step_count % 25 == 0 and on_battery():
                 stop_reason = "laptop charger unplugged during the flight"
-            elif (phase == "takeoff" and not a.sim_test and t > 0.15
-                  and getattr(radio, "vbat", 9.0) < 3.3):
-                stop_reason = (f"battery fell to {radio.vbat:.2f} V as the motors started: it is empty or worn. "
-                               "Put in a fully charged battery (4.1 V or more at rest).")
             elif phase == "takeoff" and t > a.takeoff_time:
                 stop_reason = (f"did not lift off in {a.takeoff_time:.1f} s: raise --hover-pct by 2-4 "
                                "(or charge the battery)")
