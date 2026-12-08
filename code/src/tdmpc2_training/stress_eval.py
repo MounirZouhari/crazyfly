@@ -44,6 +44,18 @@ RATE_STRESS = (
                                "motor_tau": 0.08, "torque_scale": 0.6})]
 )
 
+# Wave 9 (Dec 8, 2026): the real drone's measured delays (flight logs of Dec 7: rotation command ->
+# gyro 80 ms = 4 steps, thrust -> height 100-120 ms) with other troubles on top. --set real.
+REAL_STRESS = (
+    [("real", float(L), {"lag": L, "motor_tau": tau}) for L, tau in ((4, 0.05), (5, 0.08), (6, 0.08), (8, 0.05))]
+    + [("real_wind", s, {"lag": 4, "motor_tau": 0.05, "wind": (s, 0.0, 0.0)}) for s in (2.0, 4.0)]
+    + [("real_gust", 8.0, {"lag": 4, "motor_tau": 0.05, "gust": 8.0})]
+    + [("real_mass", 1.2, {"lag": 4, "motor_tau": 0.05, "mass": 1.2})]
+    + [("real_motor", 0.85, {"lag": 4, "motor_tau": 0.05, "motor": 0.85})]
+    + [("real_combined", 3.0, {"wind": (3.0, 0.0, 0.0), "mass": 1.15, "motor": 0.85, "lag": 4,
+                               "motor_tau": 0.08, "torque_scale": 0.6})]
+)
+
 
 def run(fly_fn, tester, conditions, seed, step, decision, path):
     from hover_eval import TEST_SETS, _write_rows
@@ -68,6 +80,8 @@ def main():
     p.add_argument("--pid", action="store_true", help="fly the cascaded PID (pid_baseline.py) instead")
     p.add_argument("--out", type=Path, default=None)
     p.add_argument("--overwrite", action="store_true")
+    p.add_argument("--set", default="stress", choices=["stress", "real"],
+                   help="stress: the Nov 22 conditions; real: the real drone's delays (rate runs, -> stress_real*)")
     p.add_argument("--modes", default="planner,plan64x2",
                    help="comma list of planner (as trained, -> stress/), plan64x2 (-> stress_plan64x2/), "
                         "policy (policy network alone, the laptop mode, -> stress_policy_only/)")
@@ -90,6 +104,8 @@ def main():
         options = run_options(cfg).nominal()
         out = a.out or a.run_dir
         conds = STRESS + (RATE_STRESS if options.control == "rate" else [])
+        if a.set == "real":
+            conds = [("none", 0.0, {})] + REAL_STRESS
         testers = {True: TaskFlightTester(options, mpc=True), False: TaskFlightTester(options, mpc=False)}
         small = agent.replace(population_size=64, mppi_iterations=2, num_elites=8,
                               policy_prior_samples=min(agent.policy_prior_samples, 16))
@@ -100,6 +116,8 @@ def main():
                 "policy": ("stress_policy_only", agent, "policy_only", False)}
         for mode in modes:
             name, ag, decision, mpc = jobs[mode]
+            if a.set == "real":
+                name = name.replace("stress", "stress_real")
             path = out / name / "summary.csv"
             if path.exists() and not a.overwrite:
                 print(f"  {path} exists, skipped")

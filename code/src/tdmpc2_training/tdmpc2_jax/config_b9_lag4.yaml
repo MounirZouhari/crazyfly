@@ -1,0 +1,14 @@
+# Batch 3, wave 9 (Dec 8, 2026): the flown medium recipe (w4_rate_idr_nofix: rate commands,
+# inner-loop DR, width 256, 16 drones, no TD-MPC2 fixes, LR decay) with the REAL drone's delay.
+# Flight logs of Dec 7 (reports/FLIGHT_DAY_2026-12-07.md): command -> gyro response peaks
+# 4 steps (80 ms) after the command on the real drone vs 1 step in the simulator; thrust ->
+# height 5-6 steps. Training lag was 0-1. Here: command lag 0-4 steps, motor time constant
+# 10-100 ms (wave 7/8: slower-motor training helped). Only these two lines change.
+defaults:
+  - config_b3_rate_idr
+  - _self_
+
+env:
+  task:
+    lag_max: 4
+    motor_tau_range: [0.01, 0.1]

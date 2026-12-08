@@ -61,10 +61,17 @@ elif [ "$MODE" = "eval" ]; then
   fi
   $PY $SCRIPTS/task_eval.py "$RUN_DIR" --all ${EVAL_ARGS:-}
   echo "seed $SEED tested, $(date)"
+elif [ "$MODE" = "follow" ]; then
+  # follow_eval.py (wave 9, Dec 8, 2026): still and moving targets under real-drone delays.
+  if [ -n "${EXPECT_STEPS:-}" ] && [ ! -d "$RUN_DIR/checkpoint/$EXPECT_STEPS" ]; then
+    echo "seed $SEED: no checkpoint at $EXPECT_STEPS steps, not testing"; exit 1
+  fi
+  $PY $SCRIPTS/follow_eval.py "$RUN_DIR" ${EVAL_ARGS:-}
+  echo "seed $SEED follow-tested, $(date)"
 elif [ "$MODE" = "stress" ]; then
   # stress_eval.py: harder conditions than task_eval (Nov 22, 2026), final snapshot.
   # STRESS_MODES: planner, plan64x2, policy (policy network alone = the laptop mode), comma separated.
-  $PY $SCRIPTS/stress_eval.py "$RUN_DIR" --modes "${STRESS_MODES:-planner,plan64x2}"
+  $PY $SCRIPTS/stress_eval.py "$RUN_DIR" --modes "${STRESS_MODES:-planner,plan64x2}" --set "${STRESS_SET:-stress}"
   echo "seed $SEED stress-tested, $(date)"
 else
   echo "unknown MODE $MODE"; exit 1

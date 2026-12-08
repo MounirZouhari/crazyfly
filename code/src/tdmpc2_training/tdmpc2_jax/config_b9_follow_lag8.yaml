@@ -1,0 +1,8 @@
+# Wave 9: config_b9_follow_lag4 with command lag 0-8 steps.
+defaults:
+  - config_b9_follow_lag4
+  - _self_
+
+env:
+  task:
+    lag_max: 8

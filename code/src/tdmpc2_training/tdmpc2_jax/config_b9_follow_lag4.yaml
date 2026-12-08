@@ -1,0 +1,12 @@
+# Wave 9: config_b9_lag4 + a moving target (hover_task target_speed_max). 70 % of flights
+# follow a smooth random path (peak speed 0.1-1.0 m/s, +-1.2 m horizontally, +-0.4 m
+# vertically), 30 % keep a still target. Positions/velocities in the observation are relative
+# to the target, so a still target gives exactly the hover observation.
+defaults:
+  - config_b9_lag4
+  - _self_
+
+env:
+  task:
+    target_speed_max: 1.0
+    target_still_frac: 0.3

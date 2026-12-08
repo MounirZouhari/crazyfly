@@ -50,7 +50,8 @@ from crazyflie_hover import ACTION_HIGH, ACTION_LOW, HoverDrone, place_drone, sa
 import rate_control
 
 BASE_OBS_SIZE = 31
-QUEUE = 4                     # longest command lag that can be simulated (control steps)
+CONTROL_DT = 0.02             # control step (s), crazyflie_env cfg.ctrl_dt
+QUEUE = 8                     # longest command lag that can be simulated (control steps; 4 until Dec 8, 2026)
 HOVER_COMMAND = np.array([BASE_HOVER_THRUST, 0.0, 0.0, 0.0], dtype=np.float32)
 _LOW, _HIGH = jnp.asarray(ACTION_LOW), jnp.asarray(ACTION_HIGH)
 
@@ -119,6 +120,7 @@ class TaskOptions:
     random_starts: bool = True
     history_len: int = 1
     lag_max: int = 0
+    lag_min: int = 0              # Dec 8, 2026: lag drawn from lag_min..lag_max (real drone: ~3-5 steps)
     mass_range: tuple = (1.0, 1.0)
     motor_range: tuple = (1.0, 1.0)
     wind_max: float = 0.0
@@ -134,10 +136,22 @@ class TaskOptions:
     # 1.4 cm from 0.3 cm (1e-4 per step); with w = 0.01, scale = 0.03 m the gap is 2.7e-3.
     precision_weight: float = 0.0
     precision_scale: float = 0.03
+    # Moving target (Dec 8, 2026; off by default). With target_speed_max > 0 each flight's target
+    # follows a smooth random path (two sines per axis, anchored at the usual target at t = 0) whose
+    # peak speed is drawn from 0.1..target_speed_max m/s; a share target_still_frac of flights keep a
+    # still target. Positions and velocities in the observation are then RELATIVE to the target
+    # (position as if the target sat at TARGET_POS, velocity minus the target's), which is exactly
+    # the hover observation when the target does not move.
+    target_speed_max: float = 0.0
+    target_still_frac: float = 0.3
+    target_amp_xy: float = 0.6    # max sum of the two sine amplitudes per horizontal axis (m)
+    target_amp_z: float = 0.2     # the same, vertical (m)
 
     def __post_init__(self):
         assert self.history_len >= 1
-        assert 0 <= self.lag_max <= QUEUE
+        assert 0 <= self.lag_min <= self.lag_max <= QUEUE
+        assert self.target_speed_max >= 0 and 0 <= self.target_still_frac <= 1
+        assert self.target_amp_xy > 0 and self.target_amp_z > 0
         assert self.obs_command in ("sent", "applied", "latest")
         assert self.control in ("torque", "rate")
         assert len(self.rate_max) == 3 and min(self.rate_max) > 0 and self.motor_tau >= 0
@@ -180,12 +194,12 @@ class TaskOptions:
         """Per-flight physics for n flights (numpy Generator) -> dict of arrays."""
         speed = rng.uniform(0.0, self.wind_max, n) if self.wind_max > 0 else np.zeros(n)
         heading = rng.uniform(0.0, 2 * np.pi, n)
-        return {
+        out = {
             "mass": rng.uniform(*self.mass_range, n).astype(np.float32),
             "motor": rng.uniform(*self.motor_range, n).astype(np.float32),
             "wind": np.stack([speed * np.cos(heading), speed * np.sin(heading), np.zeros(n)],
                              axis=1).astype(np.float32),
-            "lag": rng.integers(0, self.lag_max + 1, n).astype(np.int32),
+            "lag": rng.integers(self.lag_min, self.lag_max + 1, n).astype(np.int32),
             # Rate mode only (ignored with control='torque'). Nothing is drawn
             # unless a range is set, so earlier runs keep the same random stream.
             "motor_tau": (rng.uniform(*self.motor_tau_range, n) if self.motor_tau_range is not None
@@ -194,12 +208,58 @@ class TaskOptions:
                              if self.torque_scale_range[0] < self.torque_scale_range[1]
                              else np.full(n, self.torque_scale_range[0])).astype(np.float32),
         }
+        if self.target_speed_max > 0:
+            out.update(sample_target_paths(rng, n, self.target_speed_max, self.target_still_frac,
+                                           self.target_amp_xy, self.target_amp_z))
+        return out
 
 
 def nominal_dynamics(n, lag=0, mass=1.0, motor=1.0, wind=(0.0, 0.0, 0.0), motor_tau=0.02, torque_scale=1.0):
     return {"mass": np.full(n, mass, np.float32), "motor": np.full(n, motor, np.float32),
             "wind": np.tile(np.asarray(wind, np.float32), (n, 1)), "lag": np.full(n, lag, np.int32),
             "motor_tau": np.full(n, motor_tau, np.float32), "torque_scale": np.full(n, torque_scale, np.float32)}
+
+
+TARGET_WAVES = 2   # sines per axis in a moving-target path
+
+
+def sample_target_paths(rng, n, speed_max, still_frac, amp_xy, amp_z):
+    """Per-flight moving-target paths: target(t) = T0 + sum_k A_k (sin(w_k t + p_k) - sin p_k).
+
+    Frequencies 0.05-0.5 Hz, random phases and direction weights (vertical weight x0.3). The
+    amplitudes are scaled so the peak speed bound sqrt(sum_axis (sum_k A w)^2) equals the flight's
+    speed (uniform 0.1..speed_max), then each axis is capped at amp_xy / amp_z (which can only lower
+    the speed). A share still_frac of flights get A = 0 (a still target).
+    """
+    omega = 2 * np.pi * rng.uniform(0.05, 0.5, (n, TARGET_WAVES, 3))
+    phase = rng.uniform(0.0, 2 * np.pi, (n, TARGET_WAVES, 3))
+    weight = rng.uniform(0.0, 1.0, (n, TARGET_WAVES, 3)) * np.array([1.0, 1.0, 0.3])
+    speed = rng.uniform(0.1, max(speed_max, 0.1), n) * (rng.random(n) >= still_frac)
+    bound = np.sqrt(np.sum(np.sum(weight * omega, axis=1) ** 2, axis=1))          # (n,)
+    amp = weight * (speed / np.maximum(bound, 1e-9))[:, None, None]
+    cap = np.array([amp_xy, amp_xy, amp_z])
+    axis_sum = amp.sum(axis=1)                                                       # (n, 3)
+    amp = amp * np.minimum(1.0, cap / np.maximum(axis_sum, 1e-9))[:, None, :]
+    return {"tgt_amp": amp.astype(np.float32), "tgt_omega": omega.astype(np.float32),
+            "tgt_phase": phase.astype(np.float32)}
+
+
+def target_at(info, t):
+    """Moving-target position and velocity at time t (s) from the path in info."""
+    amp, omega, phase = info["tgt_amp"], info["tgt_omega"], info["tgt_phase"]
+    pos = jnp.asarray(TARGET_POS) + jnp.sum(amp * (jnp.sin(omega * t + phase) - jnp.sin(phase)), axis=0)
+    vel = jnp.sum(amp * omega * jnp.cos(omega * t + phase), axis=0)
+    return pos, vel
+
+
+def relative_obs(obs, target, target_vel):
+    """Hover-style observation for a moving target: positions as if the target sat at TARGET_POS,
+    velocities minus the target's. The target-offset term (18:21) is already relative."""
+    rot = obs[9:18].reshape(3, 3)                       # body -> world rotation (row-major), noisy
+    obs = obs.at[0:3].add(-(target - jnp.asarray(TARGET_POS)))
+    obs = obs.at[3:6].add(-target_vel)
+    obs = obs.at[21:24].add(-(rot.T @ target_vel))      # linear velocity in body axes
+    return obs
 
 
 def to_drone_units(action):
@@ -236,7 +296,14 @@ class HoverTask:
         info["queue"] = jnp.tile(jnp.asarray(HOVER_COMMAND), (QUEUE, 1))
         info["prev_sent"] = jnp.zeros(4, jnp.float32)
         info["has_prev"] = jnp.zeros((), bool)
-        info["history"] = jnp.tile(state.obs, (o.history_len, 1))
+        obs0 = state.obs
+        if o.target_speed_max > 0:
+            for key in ("tgt_amp", "tgt_omega", "tgt_phase"):
+                info[key] = jnp.asarray(dyn[key], jnp.float32)
+            info["tgt_step"] = jnp.zeros((), jnp.int32)
+            tgt, tgt_vel = target_at(info, 0.0)
+            obs0 = relative_obs(obs0, tgt, tgt_vel)
+        info["history"] = jnp.tile(obs0, (o.history_len, 1))
         if o.control == "rate":
             # Firmware PIDs reset, motors already at the nominal hover force.
             info["motor_tau"] = jnp.asarray(dyn["motor_tau"], jnp.float32)
@@ -252,9 +319,18 @@ class HoverTask:
         lag = info["lag"]
         queue = info["queue"]   # the last QUEUE commands sent, oldest first
         received = jnp.where(lag == 0, command, queue[QUEUE - jnp.maximum(lag, 1)])
+        if o.target_speed_max > 0:
+            # The target moves first: reward, termination and observation all use where it is now.
+            step_no = info["tgt_step"] + 1
+            tgt, tgt_vel = target_at(info, step_no.astype(jnp.float32) * CONTROL_DT)
+            moved = dict(info, tgt_step=step_no, target_pos=jnp.reshape(tgt, jnp.shape(info["target_pos"])))
+            state = state.replace(info=moved)
+            info = moved
         new = self.drone.step(state, received)
 
         obs = new.obs
+        if o.target_speed_max > 0:
+            obs = relative_obs(obs, tgt, tgt_vel)
         if o.obs_command == "sent":
             obs = obs.at[-4:].set(info["prev_sent"])   # same timing as the lab: a_(t-1)
         elif o.obs_command == "latest":

@@ -204,7 +204,8 @@ class SimWorld:
     """
     LOCK = np.array([0.40, 0.75, -0.30])   # Motive x, y (up), z
 
-    def __init__(self, controller, hover_pct, hold_height, lag=0):
+    def __init__(self, controller, hover_pct, hold_height, lag=0, motor_tau=None,
+                 follow_id=None, follow_motion="circle", follow_speed=0.5, follow_offset=(0.0, 0.0, 0.5)):
         import jax
         import jax.numpy as jnp
         from hover_task import HoverTask, nominal_dynamics
@@ -213,7 +214,7 @@ class SimWorld:
         opt = controller.options.nominal()
         self.rate_max = np.asarray(opt.rate_max, dtype=np.float64)
         task = HoverTask(opt)
-        dyn = {k: v[0] for k, v in nominal_dynamics(1, lag=lag, motor_tau=opt.motor_tau).items()}
+        dyn = {k: v[0] for k, v in nominal_dynamics(1, lag=lag, motor_tau=opt.motor_tau if motor_tau is None else motor_tau).items()}
         self.gain = hover_pct / SIM_HOVER_PCT
         floor_to_sim = 1.0 - hold_height               # simulator z = floor z + this
         start = motive_to_policy_position(self.LOCK).astype(np.float64)
@@ -225,11 +226,39 @@ class SimWorld:
         print("Compiling the simulator (first step is slow on a CPU) ...")
         self.step_fn(self.sim, jnp.zeros(4, jnp.float32))
         self.stamp = 0.0           # simulator time: the velocity estimate must see 20 ms per step
+        # Simulated followed object: starts below the hover point, so following starts with no jump.
+        self.follow_id, self.follow_motion, self.follow_speed = follow_id, follow_motion, follow_speed
+        self.object_home = np.array([start[0], start[1], hold_height]) - np.asarray(follow_offset)
+        self.object_t0 = None
         self.vbat = 4.1
         self.sent = 0
 
+    def object_floor(self, t):
+        """Floor-frame position of the simulated followed object, t seconds after it starts moving."""
+        v, home = self.follow_speed, self.object_home
+        if self.follow_motion == "still" or t <= 0:
+            return home.copy()
+        if self.follow_motion == "line":       # back and forth along x, 0.6 m each way
+            amp = 0.6
+            return home + np.array([amp * np.sin(v / amp * t), 0.0, 0.0])
+        if self.follow_motion == "circle":     # radius 0.5 m, starting at home
+            r = 0.5
+            return home + np.array([r * np.sin(v / r * t), r * (1.0 - np.cos(v / r * t)), 0.0])
+        # random: two sines per axis (like training), peak speed <= v
+        rng = np.random.default_rng(7)
+        omega = 2 * np.pi * rng.uniform(0.05, 0.5, (2, 3))
+        amp = rng.uniform(0.2, 1.0, (2, 3)) * np.array([1.0, 1.0, 0.3])
+        amp *= v / np.max(np.sum(amp * omega, axis=0))
+        phase = rng.uniform(0, 2 * np.pi, (2, 3))
+        return home + np.sum(amp * (np.sin(omega * t + phase) - np.sin(phase)), axis=0)
+
     # fake NatNet stream
-    def get_raw_pose(self, _rb_id):
+    def get_raw_pose(self, rb_id):
+        if self.follow_id is not None and rb_id == self.follow_id:
+            if self.object_t0 is None:
+                self.object_t0 = self.stamp
+            floor = self.object_floor(self.stamp - self.object_t0 - 3.0)   # still for the first 3 s it is read
+            return np.array([floor[0], floor[2], -floor[1]]), np.array([0.0, 0.0, 0.0, 1.0]), True, self.stamp
         qpos = np.asarray(self.sim.data.qpos, dtype=np.float64)
         floor = qpos[:3] + self.offset               # Z-up floor frame
         motive = np.array([floor[0], floor[2], -floor[1]])   # inverse of motive_to_policy_position
@@ -308,8 +337,10 @@ def parse_args():
     p.add_argument("--climb-speed", type=float, default=0.3,
                    help="after lift-off the hover point rises from the lift-off height at this speed (m/s), "
                         "so the model starts on its target instead of far below it")
+    p.add_argument("--sim-motor-tau", type=float, default=None,
+                   help="--sim-test only: motor time constant in s (default: the model's training value)")
     p.add_argument("--sim-lag", type=int, default=0,
-                   help="--sim-test only: delay the simulated drone's commands by this many 20 ms steps (0-4)")
+                   help="--sim-test only: delay the simulated drone's commands by this many 20 ms steps (0-8)")
     p.add_argument("--table-height", type=float, default=0.72, help="take-off table height above the floor (m)")
     p.add_argument("--duration", type=float, default=8.0, help="seconds of hover before landing")
     p.add_argument("--hover-pct", type=float, default=60.0,
@@ -333,6 +364,20 @@ def parse_args():
     p.add_argument("--allow-battery", action="store_true",
                    help="fly with the laptop unplugged (the planner gets 3-5x slower on battery)")
     p.add_argument("--yes", action="store_true", help="do not ask for confirmation before take-off")
+    p.add_argument("--follow-rb-id", type=int,
+                   help="follow this OptiTrack rigid body (e.g. 90) after the hover; needs a follow-trained model")
+    p.add_argument("--follow-offset", type=float, nargs=3, default=[0.0, 0.0, 0.5], metavar=("DX", "DY", "DZ"),
+                   help="where to fly relative to the followed object, floor frame (m); default 0.5 m above it")
+    p.add_argument("--follow-speed", type=float, default=0.8,
+                   help="the target point never moves faster than this (m/s); models trained up to 1.0")
+    p.add_argument("--follow-radius", type=float, default=1.0,
+                   help="the target point stays within this distance (x, y) of the take-off spot (m)")
+    p.add_argument("--follow-after", type=float, default=2.0,
+                   help="seconds of plain hover at the hover point before following starts")
+    p.add_argument("--follow-min-z", type=float, default=0.6, help="lowest target height above the floor (m)")
+    p.add_argument("--sim-follow", default="circle", choices=["still", "line", "circle", "random"],
+                   help="--sim-test with --follow-rb-id: how the simulated object moves")
+    p.add_argument("--sim-follow-speed", type=float, default=0.5, help="--sim-test: object speed (m/s)")
     p.add_argument("--ui", action="store_true", help="also print '@UI {json}' progress lines (for flight_ui.py)")
     return p.parse_args()
 
@@ -377,7 +422,9 @@ def main():
 
     # Inputs
     if a.sim_test:
-        world = SimWorld(controller, a.sim_true_hover_pct or a.hover_pct, a.hold_height, lag=a.sim_lag)
+        world = SimWorld(controller, a.sim_true_hover_pct or a.hover_pct, a.hold_height, lag=a.sim_lag,
+                         motor_tau=a.sim_motor_tau, follow_id=a.follow_rb_id, follow_motion=a.sim_follow,
+                         follow_speed=a.sim_follow_speed, follow_offset=a.follow_offset)
         stream, radio = world, world
         rb_id = 0
     else:
@@ -389,6 +436,12 @@ def main():
         rb_id = a.mocap_rb_id
         radio = Radio(a.uri)
     mocap = Mocap(stream, rb_id)
+    follow = Mocap(stream, a.follow_rb_id) if a.follow_rb_id is not None else None
+    if follow is not None and a.follow_rb_id == rb_id:
+        sys.exit("--follow-rb-id is the drone itself.")
+    if follow is not None and not getattr(controller.options, "target_speed_max", 0.0):
+        print("WARNING: this model was trained on a still target only; following a moving object is "
+              "outside its training. Use a w9_follow model for --follow-rb-id.")
     if a.nose_flip:
         mocap.body_fix = R.from_euler("z", 180, degrees=True)
 
@@ -436,6 +489,17 @@ def main():
             print(f"WARNING: battery {vbat:.2f} V is below {a.min_vbat} V. Flying anyway; the drone may lift "
                   "weakly, so raise --hover-pct if it does not leave the table.")
 
+        if follow is not None:
+            try:
+                stream.wait_for_pose(a.follow_rb_id, timeout_s=3.0)
+            except TimeoutError:
+                sys.exit(f"Followed object {a.follow_rb_id} is not streamed: tick it in Motive's Assets and "
+                         "check its Streaming ID.")
+            obj = follow.read()
+            print(f"Following object {a.follow_rb_id} at x={obj[0][0]:.2f} y={obj[0][1]:.2f} z={obj[0][2]:.2f} m, "
+                  f"offset {a.follow_offset} m, at most {a.follow_speed} m/s, within {a.follow_radius} m "
+                  f"of the take-off spot")
+            ui(follow={"id": a.follow_rb_id, "x": float(obj[0][0]), "y": float(obj[0][1]), "z": float(obj[0][2])})
         rest_z = float(pos[2])                                 # marker height on the table: landing goes back here
         hover = np.array([pos[0], pos[1], a.hold_height])     # hover point, floor frame
         shift = MODEL_TARGET - hover                           # floor frame -> model frame
@@ -459,7 +523,8 @@ def main():
         # Control loop ----------------------------------------------------------------------------------
         fields = ["t", "phase", "x", "y", "z", "vx", "vy", "vz", "qx", "qy", "qz", "qw", "gx", "gy", "gz",
                   "target_z", "err_m", "tilt_deg", "thrust_N", "rate_x", "rate_y", "rate_z",
-                  "roll_dps", "pitch_dps", "yaw_dps", "pct", "decide_ms", "loop_ms", "vbat"]
+                  "roll_dps", "pitch_dps", "yaw_dps", "pct", "decide_ms", "loop_ms", "vbat",
+                  "target_x", "target_y", "target_vx", "target_vy", "target_vz"]
         log_file = open(log_path, "w", newline="")
         log = csv.writer(log_file)
         log.writerow(fields)
@@ -474,6 +539,11 @@ def main():
         phase = "hover" if (a.dry_run or a.no_takeoff) else "takeoff"
         hover_start = 0.0
         climb_from = a.hold_height
+        # Follow mode: the target point chases (followed object + offset), clamped to the safe box and
+        # moved at most --follow-speed; its velocity goes to the model as in training (relative velocity).
+        goal = np.array([hover[0], hover[1], a.hold_height])   # the point the model flies to (floor frame)
+        goal_vel = np.zeros(3)
+        follow_start, return_start, lost_warned = None, None, False
         rest_attitude = R.from_quat(q)   # take-off holds this attitude (the table may tilt ~2 deg)
         agree = np.zeros((3, 3))   # per axis: sum gyro*mocap, sum gyro^2, sum mocap^2 (steps with rotation)
         agree_n = np.zeros(3, dtype=int)
@@ -502,15 +572,51 @@ def main():
                 climb_from = float(pos[2])
                 controller.reset(start_position=pos + MODEL_TARGET - np.array([hover[0], hover[1], climb_from]))
                 print(f"t={t:5.2f}s lifted off: the model takes over")
-            if phase == "hover" and t - hover_start >= a.duration:
+            if (follow is not None and phase == "hover" and t - hover_start >= a.follow_after
+                    and climb_from + a.climb_speed * (t - hover_start) >= a.hold_height):
+                phase, follow_start = "follow", t
+                print(f"t={t:5.2f}s following object {a.follow_rb_id}")
+            if phase in ("hover", "follow") and t - hover_start >= a.duration:
+                if phase == "follow":
+                    phase, return_start = "return", t
+                    print(f"t={t:5.2f}s time is up: back over the take-off spot, then landing")
+                else:
+                    phase, land_start = "land", t
+            if phase == "return" and np.linalg.norm(goal - np.array([hover[0], hover[1], a.hold_height])) < 0.01:
                 phase, land_start = "land", t
             target_z = a.hold_height
             if phase == "hover":
                 target_z = min(a.hold_height, climb_from + a.climb_speed * (t - hover_start))
             if phase == "land":
                 target_z = max(rest_z, a.hold_height - a.land_speed * (t - land_start))
-            shift = MODEL_TARGET - np.array([hover[0], hover[1], target_z])
-            err = float(np.linalg.norm(pos - np.array([hover[0], hover[1], target_z])))
+            if phase in ("follow", "return"):
+                if phase == "follow":
+                    obj_pos, _, _, obj_frozen = follow.read()
+                    if obj_frozen > 0.5 and not a.sim_test:   # lost (or perfectly still): hold the point
+                        want = goal.copy()
+                        if not lost_warned:
+                            print(f"t={t:5.2f}s object {a.follow_rb_id} not tracked: holding the last point")
+                            lost_warned = True
+                    else:
+                        want, lost_warned = obj_pos + np.asarray(a.follow_offset), False
+                    away = want[:2] - hover[:2]       # safe box around the take-off spot
+                    if np.linalg.norm(away) > a.follow_radius:
+                        want[:2] = hover[:2] + away * a.follow_radius / np.linalg.norm(away)
+                    want[2] = np.clip(want[2], a.follow_min_z, a.max_height - 0.3)
+                else:
+                    want = np.array([hover[0], hover[1], a.hold_height])
+                step_vec = want - goal
+                max_step = a.follow_speed * DT
+                if np.linalg.norm(step_vec) > max_step:
+                    step_vec *= max_step / np.linalg.norm(step_vec)
+                goal = goal + step_vec
+                goal_vel = 0.7 * goal_vel + 0.3 * step_vec / DT   # smooth, like the training paths
+                target_z = goal[2]
+            else:
+                goal = np.array([hover[0], hover[1], target_z])
+                goal_vel = np.zeros(3)
+            shift = MODEL_TARGET - goal
+            err = float(np.linalg.norm(pos - goal))
 
             # Safety: any of these stops the motors at once.
             airborne = pos[2] > rest_z + 0.04
@@ -525,8 +631,8 @@ def main():
                                "if x and y are both opposite)")
             elif tilt > a.max_tilt:
                 stop_reason = f"tilt {tilt:.0f} deg"
-            elif np.linalg.norm(pos[:2] - hover[:2]) > a.bound:
-                stop_reason = f"{np.linalg.norm(pos[:2] - hover[:2]):.2f} m sideways from the hover point"
+            elif np.linalg.norm(pos[:2] - goal[:2]) > a.bound:
+                stop_reason = f"{np.linalg.norm(pos[:2] - goal[:2]):.2f} m sideways from the target point"
             elif pos[2] > a.max_height:
                 stop_reason = f"height {pos[2]:.2f} m"
             elif use_planner and not a.allow_battery and not a.sim_test and step_count % 25 == 0 and on_battery():
@@ -548,7 +654,7 @@ def main():
                     print(f"   (dry run) would stop the motors: {stop_reason}")
                     last_warning = t
                 stop_reason = None
-                phase = "hover"
+                phase = "follow" if phase == "follow" else "hover"
                 if t >= a.duration:
                     stop_reason = "dry run finished"
                     break
@@ -570,7 +676,8 @@ def main():
                 args = {"roll": float(rates[0]), "pitch": float(rates[1]), "yawrate": 0.0}
                 decide_ms = 0.0
             else:
-                state = DroneState(pos + shift, vel, np.array([q[3], q[0], q[1], q[2]]), np.radians(gyro_deg))
+                state = DroneState(pos + shift, vel - goal_vel, np.array([q[3], q[0], q[1], q[2]]),
+                                   np.radians(gyro_deg))
                 t0 = time.perf_counter()
                 command = controller.decide(state)                # thrust N + rates in -1..1 (model units)
                 decide_ms = 1000 * (time.perf_counter() - t0)
@@ -586,7 +693,8 @@ def main():
                           *np.round(gyro_deg, 2), f"{target_z:.3f}", f"{err:.4f}", f"{tilt:.2f}",
                           *np.round(command, 4), f"{args['roll']:.1f}", f"{args['pitch']:.1f}",
                           f"{args['yawrate']:.1f}", f"{pct:.2f}", f"{decide_ms:.2f}", f"{loop_ms:.2f}",
-                          f"{getattr(radio, 'vbat', float('nan')):.2f}"])
+                          f"{getattr(radio, 'vbat', float('nan')):.2f}",
+                          f"{goal[0]:.4f}", f"{goal[1]:.4f}", *np.round(goal_vel, 4)])
             if a.dry_run and agree_n.max() >= 4 and t - last_agree_print >= 2.0:
                 last_agree_print = t
                 print("   axis check (gyro vs OptiTrack): " + "  ".join(
@@ -596,6 +704,7 @@ def main():
                 last_ui = t
                 ui(tel={"t": round(t, 3), "phase": phase, "x": round(float(pos[0]), 4), "y": round(float(pos[1]), 4),
                         "z": round(float(pos[2]), 4), "target_z": round(float(target_z), 4), "err": round(err, 4),
+                        "tx": round(float(goal[0]), 4), "ty": round(float(goal[1]), 4),
                         "tilt": round(tilt, 2), "pct": round(pct, 2), "ms": round(decide_ms, 2),
                         "vbat": round(float(getattr(radio, "vbat", float("nan"))), 3),
                         "rates": [round(float(args[k]), 1) for k in ("roll", "pitch", "yawrate")]})
@@ -648,6 +757,14 @@ def main():
         print(f"  thrust in hover {hover_part.pct.mean():.1f}% (asked hover {a.hover_pct:.0f}%), "
               f"final height {d.z.iloc[-1]:.3f} m (table {a.table_height})")
         ok = stop_reason == "landed" and hover_part.err_m.mean() < 0.05
+        fol = d[d.phase == "follow"]
+        if a.follow_rb_id is not None:
+            late = fol[fol.t > fol.t.min() + 2.0] if len(fol) else fol
+            speed = np.hypot(np.hypot(late.target_vx, late.target_vy), late.target_vz) if len(late) else np.zeros(1)
+            print(f"  follow ({a.sim_follow}, {a.sim_follow_speed} m/s): {len(fol) * DT:.1f} s; after its first "
+                  f"2 s off the moving point by {100 * late.err_m.median():.1f} cm median, "
+                  f"{100 * late.err_m.quantile(0.9):.1f} cm 90th pct; target speed up to {speed.max():.2f} m/s")
+            ok = ok and len(late) > 50 and late.err_m.median() < 0.15
         print("  PASS" if ok else "  FAIL")
 
 

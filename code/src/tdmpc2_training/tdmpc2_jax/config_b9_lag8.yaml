@@ -1,0 +1,9 @@
+# Wave 9: as config_b9_lag4 but command lag 0-8 steps (0-160 ms), covering the measured
+# thrust-path delay (5-6 steps) with margin. Compared with lag4 on the same 11 seeds.
+defaults:
+  - config_b9_lag4
+  - _self_
+
+env:
+  task:
+    lag_max: 8
