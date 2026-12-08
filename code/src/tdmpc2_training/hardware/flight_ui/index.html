@@ -502,6 +502,9 @@ function setPreview(on) {
 // ---------------------------------------------------------------- run control
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 async function startRun(kind) {
+  if (kind === "flight" && S.mode === "full_planner" &&
+      !confirm("Full planner: about 32 ms per decision on this laptop (only ~30 decisions a second).\n" +
+               "The 19:40 flight with it crashed after 1 second. The flights that worked used the Small planner.\n\nFly with the full planner anyway?")) return;
   resetLive(kind);
   const r = await post("/api/run", { settings: S, kind });
   if (!r.ok) { const e = await r.json(); showBanner("bad", "Could not start", e.error || ""); }
