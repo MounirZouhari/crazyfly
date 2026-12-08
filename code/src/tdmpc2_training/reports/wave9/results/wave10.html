@@ -1,0 +1,66 @@
+<h2 class="pb">8. Wave 10: trying to fix fast targets (result: not fixed)</h2>
+<div class="box warn"><b>Short version.</b> At 1 m/s every model stays 10–25 cm from the target. I tried three fixes in the
+simulator. The two retrainings did not help; one of them made following clearly worse. A test-time correction (aim
+slightly behind the target) helps a little at 1 m/s. <b>Nothing changes in the flight pack:</b> the wave-9 Follow
+model stays, capped at 0.5 m/s, where it is within 3–5 cm.</div>
+
+<h3>What was wrong</h3>
+<p><code>diag_follow.py</code> looked at what the wave-9 follow model practised and how it fails:</p>
+<ul>
+<li>Its practice targets moved faster than 0.8 m/s only 0.6 % of the time, never for 2 s in a row, and never along
+a steady curve. "Up to 1 m/s" was true of the speed limit, not of what the model saw.</li>
+<li>On the 1 m/s circle at the real delay it is about 12 cm <i>outside</i> the circle and 5 cm behind, and flies
+about 1.23 m/s, faster than the target. It swings wide even with no delay at all. That is overshoot, not lagging.</li>
+<li>A longer planning horizon at test time (6 or 9 steps instead of 3) did not help (15–16 cm) and would be too slow
+for the laptop.</li>
+</ul>
+
+<h3>Fix 1 and 2: practise on targets that really move fast (11 seeds each)</h3>
+<p>Both start from exactly the wave-9 follow recipe (delay 0–4 steps, motor lag 10–100 ms). Only the practice targets change:</p>
+<ul>
+<li><b>w10_mix</b>: a third of the moving targets follow the wave-9 random waves, a third fly a circle at a constant speed
+(radius 0.3–0.8 m), and a third go back and forth along a line in any horizontal direction, at 0.1–1.3 m/s.
+Now 15 % of the time is spent above 0.8 m/s, and 10 % of flights hold that speed for at least 2 s.</li>
+<li><b>w10_mix_acc</b>: the same, and the model is also given the target's acceleration (where the target is
+turning). In principle that lets it plan curves ahead.</li>
+</ul>
+<p>Seven checks (<code>check_wave10.py</code>) passed before launch. The wave-9 recipe is bit-identical, the new target
+statistics match their expected values, and the acceleration matches finite differences, both in the simulator and in
+the code that runs in the lab. The test adds a <b>figure eight</b> that no model ever practised.</p>
+<img src="fig/r3_w10_follow.png">
+<div class="cap">Figure 8. Distance to the target at the best-estimate real delay (3 steps, motor lag 50 ms). Mean over 11 seeds,
+95 % bootstrap interval. Shaded: 1 m/s.</div>
+<p><b>Result.</b> Over moving targets at the real delays, w10_mix is 1.2 cm <i>worse</i> than the wave-9 follow
+model [95 % interval 0.0 to 2.4], and 2.4 cm worse with no delay. Adding the acceleration costs another 4.1 cm
+[2.9 to 5.3]. It is worse on every moving path, even at 0.5 m/s (8–10 cm instead of 3–4). Both still hover as
+well as before (99.8–99.9 % success, 2.3–2.6 cm).
+The early 3-seed look had suggested w10_mix was better; the full 11 seeds reversed that. This is why every
+decision here waits for all seeds.</p>
+<p>The only gain from w10_mix is at long delays: at 8 steps (160 ms) it crashes in 1–10 % of flights instead of
+12–37 %. That does not matter for the real drone, which is at 3–4 steps.</p>
+
+<h3>Fix 3: aim ahead of or behind the target at test time (no retraining)</h3>
+<p>If the drone lagged behind because of the delay, showing it the target a little <i>ahead</i> (target + lead × velocity)
+should help. <code>follow_eval.py --lead</code> tests this, and <code>fly_tdmpc2.py --follow-lead</code> does the same in the lab.</p>
+<img src="fig/r4_lead.png">
+<div class="cap">Figure 9. Average error over all moving targets at the real delays (real_est, real, real + wind), 11 seeds.
+The bars show how much seeds differ from each other. The change from 0 is measured on the same seeds (paired) and is
+much tighter: lead +50 ms +0.6 cm [0.5, 0.7]; −50 ms −0.5 cm [−0.6, −0.4]; −100 ms −0.7 cm [−0.8, −0.5].</div>
+<p><b>Result.</b> Aiming ahead makes every model worse, by 0.4–2.1 cm, steadily. Aiming 100 ms <i>behind</i> helps the
+follow model, mostly on fast targets: 1 m/s figure eight 11.7 → 9.1 cm, line 9.7 → 7.7 cm, circle 18.9 → 16.8 cm.
+Slow targets change by less than 0.7 cm. This confirms the diagnosis: the models do not lag, they over-react to how
+fast the target moves. It is a small help, not a fix. One check through the real flight script, in its simulator (follow model, circle at 0.8 m/s, delay 3 steps, laptop on battery so each decision took about 49 ms instead of under 20 ms): with no lead the drone swung wide and a safety check stopped it after 13 s; with −100 ms it finished, 7.8 cm off (median). That is one run each, but it fits: more delay, more overshoot. In the lab, <code>--follow-lead -0.1</code> is an option for
+fast following, off by default.</p>
+
+<h3>What this means</h3>
+<ul>
+<li>Keeping up with a fast curve while a delay is in the loop is hard. All models, including the Dec 7 model that never
+practised moving targets, are 10–25 cm off at 1 m/s once the real delay is in. With no delay, the Dec 7 model follows
+the 1 m/s circle best (8–10 cm). <b>Delay, not practice, limits fast following.</b></li>
+<li>Next ideas, not yet tried:
+  <ul>
+  <li>reward following the target's velocity, not only its position;</li>
+  <li>give the planner the target's future path, which is known when the robot carrying object 90 is scripted;</li>
+  <li>cut the delay itself: a faster radio link, or sending commands earlier in the loop.</li>
+  </ul></li>
+</ul>

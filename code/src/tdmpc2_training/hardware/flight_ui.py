@@ -271,7 +271,8 @@ def build_args(s, kind):
         args += ["--follow-rb-id", str(int(s.get("follow_id", 90))),
                  "--follow-offset", "0", "0", str(float(s.get("follow_dz", 0.5))),
                  "--follow-speed", str(float(s.get("follow_speed", 0.8))),
-                 "--follow-radius", str(float(s.get("follow_radius", 1.0)))]
+                 "--follow-radius", str(float(s.get("follow_radius", 1.0))),
+                 "--follow-lead", str(float(s.get("follow_lead_ms", 0)) / 1000.0)]
         if kind == "sim":
             args += ["--sim-follow", s.get("sim_follow", "circle"),
                      "--sim-follow-speed", str(float(s.get("sim_follow_speed", 0.5)))]

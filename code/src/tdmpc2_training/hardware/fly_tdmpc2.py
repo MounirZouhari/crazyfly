@@ -378,6 +378,9 @@ def parse_args():
                    help="the target point stays within this distance (x, y) of the take-off spot (m)")
     p.add_argument("--follow-after", type=float, default=2.0,
                    help="seconds of plain hover at the hover point before following starts")
+    p.add_argument("--follow-lead", type=float, default=0.0,
+                   help="show the model the target point this many seconds ahead along its velocity, to make "
+                        "up for the radio and motor delay (e.g. 0.1); 0 = off")
     p.add_argument("--follow-min-z", type=float, default=0.6, help="lowest target height above the floor (m)")
     p.add_argument("--sim-follow", default="circle", choices=["still", "line", "circle", "random"],
                    help="--sim-test with --follow-rb-id: how the simulated object moves")
@@ -624,6 +627,8 @@ def main():
                 goal_vel = np.zeros(3)
                 goal_acc = np.zeros(3)
             shift = MODEL_TARGET - goal
+            if a.follow_lead:                 # aim where the point will be once the command lands
+                shift = shift - a.follow_lead * goal_vel
             err = float(np.linalg.norm(pos - goal))
 
             # Safety: any of these stops the motors at once.

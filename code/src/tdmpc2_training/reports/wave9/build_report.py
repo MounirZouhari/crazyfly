@@ -8,6 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results" / "b9_report.md"
 LAB = HERE / "results" / "lab_section.html"
+WAVE10 = HERE / "results" / "wave10.html"
 
 
 def md_tables_to_html(md):
@@ -67,7 +68,7 @@ ul { margin: 4px 0 8px 18px; padding: 0; } li { margin: 2px 0; }
 
 BODY = """
 <h1>Wave 9: teaching the medium model the real drone's delay</h1>
-<div class="sub">What changed after the 7 December 2026 flights, why, and what the retraining found · 8 December 2026</div>
+<div class="sub">What changed after the 7 December 2026 flights, why, and what the retraining found · 8 December 2026 · section 8: wave 10, trying to fix fast targets</div>
 
 <div class="box">
 <b>In one paragraph.</b> On 7 December the medium model hovered, but 11–15 cm off the target and bobbing up and down.
@@ -209,7 +210,7 @@ at 0.5 m/s; after catching up (2 s) the drone stays 2.2 cm from the target (medi
 """
 
 TAIL = """
-<h2 class="pb">8. Honest limits</h2>
+<h2 class="pb">9. Honest limits</h2>
 <ul>
 <li>The simulator is still a simulator: the delay explains the up-down wobble, not the few-cm low height (thrust
 calibration, battery sag). Raising "Hover thrust" by 2–4 % in the flight page is still the fix for that part.</li>
@@ -220,7 +221,7 @@ OptiTrack, smoothed, and capped. Start slow (0.3 m/s cap) and raise it.</li>
 <li>The laptop went to sleep at 1:20 AM, which cut the Narval connection; training started at 11:48 instead of overnight.
 The laptop is now kept awake while jobs run (do not close the lid).</li>
 </ul>
-<h2>9. Where everything is</h2>
+<h2>10. Where everything is</h2>
 <table>
 <tr><th>File</th><th>What</th></tr>
 <tr><td><code>hover_task.py</code></td><td>simulator: 8-step command queue, minimum delay, moving targets, relative observation</td></tr>
@@ -230,6 +231,8 @@ The laptop is now kept awake while jobs run (do not close the lid).</li>
 <tr><td><code>analyse_b9.py</code></td><td>averages, intervals, comparisons, seed pick</td></tr>
 <tr><td><code>cluster/launch_b9.sh</code></td><td>the Narval jobs (4 recipes × 11 seeds + references)</td></tr>
 <tr><td><code>hardware/fly_tdmpc2.py</code>, <code>hardware/flight_ui*</code></td><td>follow mode, flight page controls</td></tr>
+<tr><td><code>tdmpc2_jax/config_b10_*.yaml</code>, <code>check_wave10.py</code>, <code>diag_follow.py</code>,
+<code>cluster/launch_b10.sh</code></td><td>wave 10: the two fast-target recipes, their checks, the diagnosis, the jobs</td></tr>
 <tr><td><code>reports/wave9/</code></td><td>this report, its figures, the delay measurement (<code>xcorr.py</code>, <code>runs.txt</code>)</td></tr>
 </table>
 """
@@ -242,7 +245,8 @@ def main():
                 "Brackets: 95 % bootstrap interval over seeds.</p>" + md_tables_to_html(RESULTS.read_text())) \
         if RESULTS.exists() else ""
     lab = LAB.read_text() if LAB.exists() else "<h2>7. What to fly in the lab</h2><p>After the results.</p>"
-    doc = f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Wave 9 report</title><style>{CSS}</style></head><body>{BODY}{results}{lab}{TAIL}{appendix}</body></html>"
+    wave10 = WAVE10.read_text() if WAVE10.exists() else ""
+    doc = f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Wave 9 report</title><style>{CSS}</style></head><body>{BODY}{results}{lab}{wave10}{TAIL}{appendix}</body></html>"
     (HERE / "WAVE9_REPORT.html").write_text(doc)
     pdf = HERE / "WAVE9_REPORT.pdf"
     subprocess.run(["/snap/bin/brave", "--headless=new", "--disable-gpu", "--no-pdf-header-footer",

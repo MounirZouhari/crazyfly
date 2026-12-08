@@ -217,6 +217,7 @@
           <div class="num"><label>Fly this high above it (m)</label><input type="number" id="follow_dz" min="0.2" max="1.2" step="0.05"></div>
           <div class="num"><label>Max target speed (m/s)</label><input type="number" id="follow_speed" min="0.1" max="1.0" step="0.05"></div>
           <div class="num"><label>Stay within (m of take-off spot)</label><input type="number" id="follow_radius" min="0.2" max="1.5" step="0.05"></div>
+          <div class="num"><label>Aim behind (−) / ahead (+) of it (ms)</label><input type="number" id="follow_lead_ms" min="-200" max="200" step="10"></div>
           <div class="num"><label>Simulation: object moves</label><select id="sim_follow"><option value="circle">in a circle</option><option value="line">back and forth</option><option value="random">randomly</option><option value="still">not at all</option></select></div>
           <div class="num"><label>Simulation: object speed (m/s)</label><input type="number" id="sim_follow_speed" min="0.1" max="1.0" step="0.05"></div>
         </div>
@@ -381,7 +382,7 @@ const DEFAULTS = {
   hold_height: 1.3, hover_time: 8, hover_pct: 62, max_pct: 85,
   climb_speed: 0.3, land_speed: 0.25, table_height: 0.72,
   max_tilt: 50, bound: 0.8, max_height: 1.8,
-  follow: false, follow_id: 90, follow_dz: 0.5, follow_speed: 0.8, follow_radius: 1.0,
+  follow: false, follow_id: 90, follow_dz: 0.5, follow_speed: 0.8, follow_radius: 1.0, follow_lead_ms: 0,
   sim_follow: "circle", sim_follow_speed: 0.5,
   rb_id: 86, server: "192.168.50.160", client: "192.168.50.192", uri: "radio://0/80/2M/E7E7E7E703", nose_flip: false,
 };
@@ -391,7 +392,7 @@ let S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("crazyfly-settings") |
 
 const NUM_FIELDS = ["hold_height", "hover_time", "hover_pct", "max_pct", "climb_speed", "land_speed", "table_height",
                     "max_tilt", "bound", "max_height", "rb_id",
-                    "follow_id", "follow_dz", "follow_speed", "follow_radius", "sim_follow_speed"];
+                    "follow_id", "follow_dz", "follow_speed", "follow_radius", "follow_lead_ms", "sim_follow_speed"];
 const TEXT_FIELDS = ["server", "client", "uri", "command", "sim_follow"];
 
 function save() { localStorage.setItem("crazyfly-settings", JSON.stringify(S)); }
