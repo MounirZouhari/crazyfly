@@ -163,6 +163,8 @@
         <button data-v="delay4">Delay 4<small>new · trained 0–80 ms</small></button>
         <button data-v="delay8">Delay 8<small>new · trained 0–160 ms</small></button>
         <button data-v="follow4">Follow<small>new · moving target</small></button>
+        <button data-v="mix10">Follow mix<small>wave 10 · fast practice</small></button>
+        <button data-v="mixacc10">Follow mix+acc<small>wave 10 · + target accel.</small></button>
       </div>
 
       <div class="num" style="margin:14px 0 6px"><label>Planner</label></div>
@@ -211,7 +213,7 @@
       <details id="followBox">
         <summary>Follow an object (needs a follow-trained model)</summary>
         <label class="confirm"><input type="checkbox" id="follow"> After the climb, follow an OptiTrack object</label>
-        <div class="hint" id="followModelHint" style="color:#f0883e;display:none">The selected model never practised moving targets: choose “Follow”.</div>
+        <div class="hint" id="followModelHint" style="color:#f0883e;display:none">The selected model never practised moving targets: choose a “Follow” model.</div>
         <div class="grid2">
           <div class="num"><label>Object's rigid body ID</label><input type="number" id="follow_id" min="1" step="1"></div>
           <div class="num"><label>Fly this high above it (m)</label><input type="number" id="follow_dz" min="0.2" max="1.2" step="0.05"></div>
@@ -401,7 +403,7 @@ function renderSettings() {
   for (const k of TEXT_FIELDS) $(k).value = S[k];
   $("nose_flip").checked = !!S.nose_flip;
   $("follow").checked = !!S.follow;
-  $("followModelHint").style.display = S.follow && !String(S.model).startsWith("follow") ? "" : "none";
+  $("followModelHint").style.display = S.follow && !/^(follow|mix)/.test(String(S.model)) ? "" : "none";
   for (const [seg, key] of [["segModel", "model"], ["segMode", "mode"]])
     for (const b of $(seg).querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === S[key]);
   const above = Math.round((S.hold_height - S.table_height) * 100);

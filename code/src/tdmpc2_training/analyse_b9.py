@@ -201,7 +201,7 @@ def main():
     lines += ["## Seed ranking for the lab (lower = better)", ""]
     pick = {}
     for x in arms:
-        main_g = ["hover_real", "stress_real"] + (["follow_real"] if "follow" in x else [])
+        main_g = ["hover_real", "stress_real"] + (["follow_real"] if ("follow" in x or x.startswith("w10")) else [])
         seeds_x = sorted(set().union(*[scores[(x, g)].keys() for g in main_g]))
         tot = {sd: np.nanmean([scores[(x, g)].get(sd, np.nan) for g in main_g]) for sd in seeds_x}
         tot = {k: v for k, v in tot.items() if np.isfinite(v)}

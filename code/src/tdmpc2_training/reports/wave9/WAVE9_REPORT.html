@@ -260,7 +260,7 @@ should fly to above it and stay.</td></tr>
 <p>Run each one in the simulator first from the flight page ("Simulate"); with "Follow an object" on, the simulator moves a fake
 object 90 (circle, back-and-forth or random). Models: <code>outputs/flight_pack/models/delay4_w256_seed03</code>,
 <code>delay8_w256_seed09</code>, <code>follow4_w256_seed04</code>.</p>
-<p><b>After wave 10 (section 8):</b> no new model; the three above stay. For faster following (above 0.5 m/s), the
+<p><b>After wave 10 (section 8):</b> the three above stay the recommended ones. For comparison flights, the flight page also has <b>Follow mix</b> (<code>mix10_w256_seed08</code>) and <b>Follow mix+acc</b> (<code>mixacc10_w256_seed03</code>), the best seed of each wave-10 recipe (hover, stress and follow scores together). Through the flight script's simulator at the real delay: hover 2.5 / 1.6 cm, 0.5 m/s circle 3.3 / 7.8 cm. For faster following (above 0.5 m/s), the
 flight script takes <code>--follow-lead -0.1</code>, which shows the model the target 100 ms behind where it is. In the simulator
 this cut the 1 m/s error by about 2 cm. Try it only once steps 3–5 work without it.</p>
 <h2 class="pb">8. Wave 10: trying to fix fast targets (result: not fixed)</h2>

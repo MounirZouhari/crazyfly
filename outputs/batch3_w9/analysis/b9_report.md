@@ -197,7 +197,7 @@ hover_real: still target under real/real_wind/lag6/lag8. follow_real: moving tar
 - w9_lag8 (hover_real + stress_real): 09 6.0, 10 6.1, 02 6.1, 05 6.7, 07 6.7, 04 6.7, 03 6.9, 00 7.0, 08 7.1, 01 7.3, 06 9.2  → best seed_09, median seed seed_04
 - w9_follow_lag4 (hover_real + stress_real + follow_real): 04 9.5, 02 10.4, 10 10.4, 00 10.8, 06 10.9, 08 11.4, 05 11.7, 09 12.0, 07 12.2, 01 12.4, 03 12.7  → best seed_04, median seed seed_08
 - w9_follow_lag8 (hover_real + stress_real + follow_real): 09 8.0, 03 8.7, 04 9.2, 07 9.2, 10 9.5, 05 10.7, 01 10.9, 08 11.6, 02 13.0, 06 14.2, 00 14.5  → best seed_09, median seed seed_05
-- w10_mix (hover_real + stress_real): 08 8.5, 10 8.6, 05 9.8, 03 9.9, 06 9.9, 01 10.4, 00 10.4, 07 10.5, 04 11.0, 02 11.7, 09 12.1  → best seed_08, median seed seed_01
-- w10_mix_acc (hover_real + stress_real): 03 9.0, 10 9.7, 07 9.9, 00 9.9, 04 11.4, 06 11.4, 08 11.7, 05 12.2, 09 12.2, 02 13.8, 01 13.9  → best seed_03, median seed seed_06
+- w10_mix (hover_real + stress_real + follow_real): 08 9.7, 10 10.7, 05 11.2, 00 11.3, 03 11.4, 04 11.6, 01 11.6, 06 11.8, 07 12.3, 09 13.2, 02 13.7  → best seed_08, median seed seed_04
+- w10_mix_acc (hover_real + stress_real + follow_real): 03 11.6, 07 12.1, 10 12.3, 00 13.4, 09 13.7, 04 14.0, 06 14.2, 08 14.4, 05 14.5, 02 15.4, 01 16.0  → best seed_03, median seed seed_04
 - w4_rate_idr_nofix (hover_real + stress_real): 04 24.4, 03 24.7, 00 25.7, 01 27.9, 02 29.3  → best seed_04, median seed seed_00
 - w4_rate_idr_w128 (hover_real + stress_real): 04 29.6, 02 30.0, 03 30.3, 01 30.6, 00 32.0  → best seed_04, median seed seed_03

@@ -51,6 +51,8 @@ MODELS = {   # the two models picked in the laptop test pack (reports/LAPTOP_PAC
     "delay4": REPO / "outputs/flight_pack/models/delay4_w256_seed03",    # delays 0-4 steps
     "delay8": REPO / "outputs/flight_pack/models/delay8_w256_seed09",    # delays 0-8 steps
     "follow4": REPO / "outputs/flight_pack/models/follow4_w256_seed04",  # delays 0-4 + moving targets
+    "mix10": REPO / "outputs/flight_pack/models/mix10_w256_seed08",       # wave 10: follow4 + fast circle/line practice
+    "mixacc10": REPO / "outputs/flight_pack/models/mixacc10_w256_seed03", # wave 10: mix10 + target acceleration input
 }
 MODES = {    # name -> (use planner, planner size)
     "small_planner": (True, "64x2"),

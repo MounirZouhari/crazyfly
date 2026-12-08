@@ -1,0 +1,9 @@
+- seed=8
+- max_steps=1000000
+- encoder.encoder_dim=256
+- world_model.latent_dim=256
+- env.num_envs=16
+- env.utd_ratio=1.0
+- seed_steps=512
+- world_model.lr_decay=True
+- world_model.lr_decay_total_steps=1000000
