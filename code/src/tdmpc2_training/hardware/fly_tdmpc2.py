@@ -464,6 +464,7 @@ def main():
         log = csv.writer(log_file)
         log.writerow(fields)
         mocap.touch()
+        vbat_rest = float(getattr(radio, "vbat", float("nan")))
         start = time.perf_counter()
         next_tick = start
         late_in_row, land_start, stop_reason, step_count = 0, None, None, 0
@@ -530,6 +531,11 @@ def main():
                 stop_reason = f"height {pos[2]:.2f} m"
             elif use_planner and not a.allow_battery and not a.sim_test and step_count % 25 == 0 and on_battery():
                 stop_reason = "laptop charger unplugged during the flight"
+            elif (phase == "takeoff" and not a.sim_test and t > 1.0 and pos[2] < rest_z + 0.01
+                  and np.isfinite(vbat_rest) and radio.vbat > vbat_rest - 0.1):
+                # Spinning motors always pull the battery down by 0.4 V or more; no sag = motors not running.
+                stop_reason = ("motors are not spinning (battery voltage did not drop): the drone has locked "
+                               "itself, usually after a crash. Switch it off and on, flat and still, then retry")
             elif phase == "takeoff" and t > a.takeoff_time:
                 stop_reason = (f"did not lift off in {a.takeoff_time:.1f} s: raise --hover-pct by 2-4 "
                                "(or charge the battery)")

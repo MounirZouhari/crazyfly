@@ -573,6 +573,7 @@ const REASONS = [
   [/frozen/, "bad", "OptiTrack lost the drone", "The position stopped updating (markers hidden or rigid body lost). Check the markers and camera view."],
   [/opposite ways/, "bad", "Motive's rigid body is turned", "OptiTrack and the drone's gyro disagree. Rebuild the rigid body with the front along +X (or toggle nose flip)."],
   [/no gyro/, "bad", "Radio lost the drone", "No gyro data arrived over the radio."],
+  [/motors are not spinning/, "bad", "Motors didn't spin: restart the drone", "The battery voltage never dropped, so the motors never ran. After a crash the drone locks itself: switch it off and on (flat and still for 3 s), then retry."],
   [/did not lift off/, "warn", "Didn't lift off", "Not enough power: raise “Hover thrust” by 2–4 (or charge the battery)."],
   [/late decisions/, "bad", "Laptop too slow", "Ten late decisions in a row. Plug in and set the laptop to full speed."],
   [/charger unplugged/, "bad", "Charger unplugged", "The laptop went on battery during the flight."],
