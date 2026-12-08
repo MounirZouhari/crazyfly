@@ -47,7 +47,8 @@ RATE_STRESS = (
 # Wave 9 (Dec 8, 2026): the real drone's measured delays (flight logs of Dec 7: rotation command ->
 # gyro 80 ms = 4 steps, thrust -> height 100-120 ms) with other troubles on top. --set real.
 REAL_STRESS = (
-    [("real", float(L), {"lag": L, "motor_tau": tau}) for L, tau in ((4, 0.05), (5, 0.08), (6, 0.08), (8, 0.05))]
+    [("real", float(L), {"lag": L, "motor_tau": tau}) for L, tau in ((3, 0.05), (4, 0.05), (5, 0.08), (6, 0.08),
+                                                                   (8, 0.05))]
     + [("real_wind", s, {"lag": 4, "motor_tau": 0.05, "wind": (s, 0.0, 0.0)}) for s in (2.0, 4.0)]
     + [("real_gust", 8.0, {"lag": 4, "motor_tau": 0.05, "gust": 8.0})]
     + [("real_mass", 1.2, {"lag": 4, "motor_tau": 0.05, "mass": 1.2})]

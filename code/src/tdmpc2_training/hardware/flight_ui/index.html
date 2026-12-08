@@ -204,6 +204,19 @@
           <div class="num"><label>Max height (m)</label><input type="number" id="max_height" min="1" max="2.5" step="0.05"></div>
         </div>
       </details>
+      <details id="followBox">
+        <summary>Follow an object (needs a follow-trained model)</summary>
+        <label class="confirm"><input type="checkbox" id="follow"> After the climb, follow an OptiTrack object</label>
+        <div class="grid2">
+          <div class="num"><label>Object's rigid body ID</label><input type="number" id="follow_id" min="1" step="1"></div>
+          <div class="num"><label>Fly this high above it (m)</label><input type="number" id="follow_dz" min="0.2" max="1.2" step="0.05"></div>
+          <div class="num"><label>Max target speed (m/s)</label><input type="number" id="follow_speed" min="0.1" max="1.0" step="0.05"></div>
+          <div class="num"><label>Stay within (m of take-off spot)</label><input type="number" id="follow_radius" min="0.2" max="1.5" step="0.05"></div>
+          <div class="num"><label>Simulation: object moves</label><select id="sim_follow"><option value="circle">in a circle</option><option value="line">back and forth</option><option value="random">randomly</option><option value="still">not at all</option></select></div>
+          <div class="num"><label>Simulation: object speed (m/s)</label><input type="number" id="sim_follow_speed" min="0.1" max="1.0" step="0.05"></div>
+        </div>
+        <div class="hint">The drone hovers first, then flies to the point above the object and chases it at most at the max speed, never leaving the circle around the take-off spot. If the object is lost it holds the last point. At the end it comes back over the take-off spot and lands.</div>
+      </details>
       <details>
         <summary>Connection (OptiTrack + radio)</summary>
         <div class="grid2">
@@ -363,21 +376,25 @@ const DEFAULTS = {
   hold_height: 1.3, hover_time: 8, hover_pct: 62, max_pct: 85,
   climb_speed: 0.3, land_speed: 0.25, table_height: 0.72,
   max_tilt: 50, bound: 0.8, max_height: 1.8,
+  follow: false, follow_id: 90, follow_dz: 0.5, follow_speed: 0.8, follow_radius: 1.0,
+  sim_follow: "circle", sim_follow_speed: 0.5,
   rb_id: 86, server: "192.168.50.160", client: "192.168.50.192", uri: "radio://0/80/2M/E7E7E7E703", nose_flip: false,
 };
 const FIRST_SUCCESS = { model: "medium", mode: "small_planner", command: "averaged", hover_pct: 62, max_pct: 85,
-  hold_height: 1.3, hover_time: 8, nose_flip: false };
+  hold_height: 1.3, hover_time: 8, nose_flip: false, follow: false };
 let S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("crazyfly-settings") || "{}") };
 
 const NUM_FIELDS = ["hold_height", "hover_time", "hover_pct", "max_pct", "climb_speed", "land_speed", "table_height",
-                    "max_tilt", "bound", "max_height", "rb_id"];
-const TEXT_FIELDS = ["server", "client", "uri", "command"];
+                    "max_tilt", "bound", "max_height", "rb_id",
+                    "follow_id", "follow_dz", "follow_speed", "follow_radius", "sim_follow_speed"];
+const TEXT_FIELDS = ["server", "client", "uri", "command", "sim_follow"];
 
 function save() { localStorage.setItem("crazyfly-settings", JSON.stringify(S)); }
 function renderSettings() {
   for (const k of NUM_FIELDS) $(k).value = S[k];
   for (const k of TEXT_FIELDS) $(k).value = S[k];
   $("nose_flip").checked = !!S.nose_flip;
+  $("follow").checked = !!S.follow;
   for (const [seg, key] of [["segModel", "model"], ["segMode", "mode"]])
     for (const b of $(seg).querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === S[key]);
   const above = Math.round((S.hold_height - S.table_height) * 100);
@@ -395,7 +412,7 @@ function plan() {
 }
 function renderTimeline() {
   const p = plan();
-  const parts = [["Take-off", p.takeoff, "#8b98a8"], ["Climb", p.climb, "#a78bfa"], ["Hover", p.hover, "#58c4dc"], ["Landing", p.land, "#3fb950"]];
+  const parts = [["Take-off", p.takeoff, "#8b98a8"], ["Climb", p.climb, "#a78bfa"], [S.follow ? "Hover + follow" : "Hover", p.hover, "#58c4dc"], ["Landing", p.land, "#3fb950"]];
   $("tlTotal").textContent = `≈ ${p.total.toFixed(1)} s in the air`;
   $("tlBar").innerHTML = parts.map(([, s, c]) => `<div style="flex:${s};background:${c}"></div>`).join("");
   $("tlLegend").innerHTML = parts.map(([n, s, c]) => `<span><i style="background:${c}"></i>${n} ${s.toFixed(1)} s</span>`).join("");
@@ -403,6 +420,7 @@ function renderTimeline() {
 for (const k of NUM_FIELDS) $(k).addEventListener("input", (e) => { S[k] = parseFloat(e.target.value); save(); renderSettings(); });
 for (const k of TEXT_FIELDS) $(k).addEventListener("input", (e) => { S[k] = e.target.value.trim(); save(); });
 $("nose_flip").addEventListener("change", (e) => { S.nose_flip = e.target.checked; save(); });
+$("follow").addEventListener("change", (e) => { S.follow = e.target.checked; save(); renderSettings(); });
 for (const [seg, key] of [["segModel", "model"], ["segMode", "mode"]])
   $(seg).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S[key] = b.dataset.v; save(); renderSettings(); });
 $("presetFirst").addEventListener("click", (e) => { e.preventDefault(); S = { ...S, ...FIRST_SUCCESS }; save(); renderSettings(); });
@@ -568,7 +586,9 @@ const REASONS = [
   [/^landed/, "good", "Landed normally", "The flight went through the whole plan and glided back to the table."],
   [/^Ctrl\+C/, "warn", "Stopped by you", "STOP was pressed: the motors were cut."],
   [/^tilt/, "bad", "Tilted too far", "The drone leaned past the safety limit, so the motors were cut to protect it."],
-  [/sideways/, "bad", "Drifted too far sideways", "It left the safety circle around the hover point."],
+  [/sideways/, "bad", "Drifted too far sideways", "It got too far from the point it was flying to (the hover point, or the moving point when following)."],
+  [/Followed object .* not streamed/, "bad", "Followed object not in OptiTrack", "Motive is not streaming the object to follow: tick it in Assets and check its Streaming ID."],
+  [/is the drone itself/, "warn", "Wrong object ID", "The object to follow has the drone's own rigid body ID."],
   [/^height/, "bad", "Too high", "It climbed above the height limit."],
   [/frozen/, "bad", "OptiTrack lost the drone", "The position stopped updating (markers hidden or rigid body lost). Check the markers and camera view."],
   [/opposite ways/, "bad", "Motive's rigid body is turned", "OptiTrack and the drone's gyro disagree. Rebuild the rigid body with the front along +X (or toggle nose flip)."],
@@ -668,7 +688,8 @@ function drawHeight() {
 function drawTop() {
   const [ctx, w, h] = fitCanvas($("cvTop"));
   ctx.clearRect(0, 0, w, h);
-  const bound = startInfo ? startInfo.bound : S.bound, cx = w / 2, cy = h / 2, sc = (Math.min(w, h) / 2 - 16) / (bound * 1.1);
+  const following = tel.some((r) => r.phase === "follow") || (!tel.length && S.follow);
+  const bound = following ? +S.follow_radius + 0.3 : (startInfo ? startInfo.bound : S.bound), cx = w / 2, cy = h / 2, sc = (Math.min(w, h) / 2 - 16) / (bound * 1.1);
   ctx.strokeStyle = "#1f2731"; ctx.lineWidth = 1;
   for (let r = 0.2; r < bound; r += 0.2) { ctx.beginPath(); ctx.arc(cx, cy, r * sc, 0, 7); ctx.stroke(); }
   ctx.strokeStyle = "rgba(248,81,73,.6)"; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(cx, cy, bound * sc, 0, 7); ctx.stroke(); ctx.setLineDash([]);
@@ -680,6 +701,14 @@ function drawTop() {
   // +X to the right, +Y up on screen (seen from above, Z up)
   const P = (r) => [cx + (r.x - hx) * sc, cy - (r.y - hy) * sc];
   const n = tel.length;
+  if (following) {   // the moving target point (orange) the drone chases
+    const T = (r) => [cx + (r.tx - hx) * sc, cy - (r.ty - hy) * sc];
+    ctx.strokeStyle = "rgba(240,136,62,.7)"; ctx.lineWidth = 1.2; ctx.beginPath();
+    tel.forEach((r, i) => { if (r.tx == null) return; const [x, y] = T(r); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke();
+    const last = tel[n - 1];
+    if (last.tx != null) { const [x, y] = T(last); ctx.fillStyle = "#f0883e"; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); }
+  }
   for (let i = 1; i < n; i++) {
     const a = P(tel[i - 1]), b = P(tel[i]);
     ctx.strokeStyle = `rgba(88,196,220,${0.15 + 0.85 * i / n})`; ctx.lineWidth = 1.6;

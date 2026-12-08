@@ -10,8 +10,11 @@ observation.
 
 The conditions were fixed before any wave-9 model was tested:
   ENV     nominal   no delay, motor lag 20 ms (the simulator as trained before)
-          real      4 steps (80 ms) command delay, motor lag 50 ms: the Dec 7 flight logs
-                    (command -> gyro peaks at 80 ms, thrust -> height at 100-120 ms)
+          real_est  3 steps (60 ms) command delay, motor lag 50 ms: the best match to the Dec 7
+                    flight logs (closed-loop cross-correlation, command -> gyro peak 4 steps and
+                    thrust -> height acceleration 6-7 steps in both; added Dec 8 after the sysid runs)
+          real      4 steps (80 ms) command delay, motor lag 50 ms: one step harsher than real_est
+                    (command -> gyro peaks at 80 ms, thrust -> height at 100-120 ms in the raw logs)
           real_wind real + steady wind 2 m/s along x
           lag6      6 steps (120 ms), motor lag 80 ms (worse than measured)
           lag8      8 steps (160 ms), motor lag 50 ms
@@ -46,6 +49,7 @@ from hover_task import TARGET_WAVES, HoverTask, nominal_dynamics, to_agent_units
 STEPS, LATE_FROM = 500, 150
 ENVS = {
     "nominal": dict(lag=0, motor_tau=0.02, wind=(0.0, 0.0, 0.0)),
+    "real_est": dict(lag=3, motor_tau=0.05, wind=(0.0, 0.0, 0.0)),
     "real": dict(lag=4, motor_tau=0.05, wind=(0.0, 0.0, 0.0)),
     "real_wind": dict(lag=4, motor_tau=0.05, wind=(2.0, 0.0, 0.0)),
     "lag6": dict(lag=6, motor_tau=0.08, wind=(0.0, 0.0, 0.0)),

@@ -267,6 +267,14 @@ def build_args(s, kind):
             "--land-speed", str(float(s.get("land_speed", 0.25))), "--table-height", str(table),
             "--max-tilt", str(float(s.get("max_tilt", 50))), "--bound", str(float(s.get("bound", 0.8))),
             "--max-height", str(float(s.get("max_height", 1.8)))]
+    if s.get("follow"):
+        args += ["--follow-rb-id", str(int(s.get("follow_id", 90))),
+                 "--follow-offset", "0", "0", str(float(s.get("follow_dz", 0.5))),
+                 "--follow-speed", str(float(s.get("follow_speed", 0.8))),
+                 "--follow-radius", str(float(s.get("follow_radius", 1.0)))]
+        if kind == "sim":
+            args += ["--sim-follow", s.get("sim_follow", "circle"),
+                     "--sim-follow-speed", str(float(s.get("sim_follow_speed", 0.5)))]
     if kind == "sim":
         args += ["--sim-test", "--yes", "--allow-battery"]
     else:
