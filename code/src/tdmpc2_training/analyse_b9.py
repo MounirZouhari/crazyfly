@@ -173,7 +173,8 @@ def main():
         for sd, g in s.groupby("seed_dir"):
             e = g.median_late_cm.astype(float).values
             c = g.crash.astype(float).values
-            res[sd] = float(np.mean(e * (1 - c) + 50 * c))
+            e = np.where(np.isfinite(e), e, 50.0)      # every flight crashed: no error to report
+            res[sd] = float(np.mean(np.minimum(e, 50.0) * (1 - c) + 50 * c))
         return res
 
     groups = ["hover_real", "follow_real", "follow_nominal", "stress_real"]

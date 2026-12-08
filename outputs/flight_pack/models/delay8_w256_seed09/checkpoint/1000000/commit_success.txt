@@ -1,0 +1,1 @@
+Checkpoint commit was successful to /scratch/mounirz/tdmpc2/batch3/w9_lag8/seed_09/checkpoint/1000000

@@ -47,6 +47,10 @@ from motive_frame import motive_to_policy_position, motive_to_policy_quaternion 
 MODELS = {   # the two models picked in the laptop test pack (reports/LAPTOP_PACK.md)
     "medium": REPO / "outputs/flight_pack/models/medium_w256_seed04",
     "small": REPO / "outputs/flight_pack/models/small_w128_seed03",
+    # Wave 9 (Dec 8, 2026; reports/wave9): the medium recipe retrained with the real drone's delay
+    "delay4": REPO / "outputs/flight_pack/models/delay4_w256_seed03",    # delays 0-4 steps
+    "delay8": REPO / "outputs/flight_pack/models/delay8_w256_seed09",    # delays 0-8 steps
+    "follow4": REPO / "outputs/flight_pack/models/follow4_w256_seed04",  # delays 0-4 + moving targets
 }
 MODES = {    # name -> (use planner, planner size)
     "small_planner": (True, "64x2"),
@@ -764,7 +768,8 @@ def main():
             print(f"  follow ({a.sim_follow}, {a.sim_follow_speed} m/s): {len(fol) * DT:.1f} s; after its first "
                   f"2 s off the moving point by {100 * late.err_m.median():.1f} cm median, "
                   f"{100 * late.err_m.quantile(0.9):.1f} cm 90th pct; target speed up to {speed.max():.2f} m/s")
-            ok = ok and len(late) > 50 and late.err_m.median() < 0.15
+            # the plain hover before following is too short for the 5 cm hover check: judge the following
+            ok = stop_reason == "landed" and len(late) > 50 and late.err_m.median() < 0.10
         print("  PASS" if ok else "  FAIL")
 
 

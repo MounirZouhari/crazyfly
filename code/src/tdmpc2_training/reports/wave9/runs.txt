@@ -1,0 +1,16 @@
+0 0.02 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_010907_sim_medium_w256_seed04_small_planner_averaged.csv
+0 0.05 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_010950_sim_medium_w256_seed04_small_planner_averaged.csv
+0 0.1 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_011035_sim_medium_w256_seed04_small_planner_averaged.csv
+2 0.02 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_011120_sim_medium_w256_seed04_small_planner_averaged.csv
+2 0.05 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_011208_sim_medium_w256_seed04_small_planner_averaged.csv
+2 0.1 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_011322_sim_medium_w256_seed04_small_planner_averaged.csv
+3 0.02 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_011451_sim_medium_w256_seed04_small_planner_averaged.csv
+3 0.05 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_011625_sim_medium_w256_seed04_small_planner_averaged.csv
+3 0.1 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_011756_sim_medium_w256_seed04_small_planner_averaged.csv
+4 0.02 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_011856_sim_medium_w256_seed04_small_planner_averaged.csv
+4 0.05 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_011955_sim_medium_w256_seed04_small_planner_averaged.csv
+4 0.1 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_012053_sim_medium_w256_seed04_small_planner_averaged.csv
+5 0.02 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_012149_sim_medium_w256_seed04_small_planner_averaged.csv
+5 0.05 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_012246_sim_medium_w256_seed04_small_planner_averaged.csv
+5 0.1 /home/mounir/leetcode/crazyfly/outputs/flights/20261208_113958_sim_medium_w256_seed04_small_planner_averaged.csv
+DONE
