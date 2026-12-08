@@ -62,19 +62,33 @@ SCENARIOS = {
     "delay60_wind": "commands arrive 60 ms late, 3 m/s wind from 2 s to 6 s",
     "heavy_weak_wind": "15% heavier drone, 10% weaker motors, 2 m/s wind from 2 s to 6 s",
     "everything": "40 ms delay, 10% heavier, 10% weaker motors and gusty 2 m/s wind, all at once",
+    "fly_in": "starts 1 m away from the target and flies to it, calm air",
+    "fly_in_wind": "starts 1 m away and flies to the target in a 2 m/s side wind",
+    "fly_in_wind_delay": "starts 1 m away, 2 m/s side wind, commands 40 ms late",
+    "fly_in_everything": "starts 1 m away: gusty 2 m/s wind, commands 40 ms late, 10% heavier, 10% weaker motors",
 }
+
+# Where a scenario starts (default: at rest on the target). (-0.6, 0.5, 0.6) is inside the practice area, 0.94 m away.
+AWAY = (-0.6, 0.5, 0.6)
+START = {s: AWAY for s in ("fly_in", "fly_in_wind", "fly_in_wind_delay", "fly_in_everything",
+                           "wind_ramp_away", "delay_ladder_away", "weight_ladder_away")}
 
 # "Push it until it breaks" scenarios (command `limits`): longer flights or several flights back to back.
 LIMITS = {
     "wind_ramp": "calm for 2 s, then the wind grows by 0.25 m/s every second, up to 7 m/s at 30 s",
     "delay_ladder": "3 m/s wind; commands 0, 20, 40, 60, then 80 ms late (6 s each)",
     "weight_ladder": "2 m/s wind; the drone 0, 10, 20, 30, then 40% heavier (6 s each)",
+    "wind_ramp_away": "starts 1 m away; calm for 2 s, then the wind grows by 0.25 m/s every second, up to 7 m/s",
+    "delay_ladder_away": "each step starts 1 m away; 3 m/s wind; commands 0, 20, 40, 60, then 80 ms late (8 s each)",
+    "weight_ladder_away": "each step starts 1 m away; 2 m/s wind; the drone 0, 10, 20, 30, then 40% heavier (8 s each)",
 }
 LADDERS = {   # physics of each 6 s segment, its label, and the wind speed (from 1 s into the segment)
     # hover_task.QUEUE = 4: the simulator can delay commands by 80 ms at most (a larger lag wraps around).
     "delay_ladder": ([{"lag": i} for i in range(5)], [f"commands {20 * i} ms late" for i in range(5)], 3.0),
     "weight_ladder": ([{"mass": 1.0 + 0.1 * i} for i in range(5)], [f"{10 * i}% heavier" for i in range(5)], 2.0),
 }
+LADDERS["delay_ladder_away"] = LADDERS["delay_ladder"]
+LADDERS["weight_ladder_away"] = LADDERS["weight_ladder"]
 SEGMENT = 300
 RAMP_STEPS = 1500
 
@@ -85,6 +99,8 @@ PHYSICS = {
     "delay40_wind": {"lag": 2}, "delay60_wind": {"lag": 3},
     "heavy_weak_wind": {"mass": 1.15, "motor": 0.9},
     "everything": {"lag": 2, "mass": 1.10, "motor": 0.9},
+    "fly_in_wind_delay": {"lag": 2},
+    "fly_in_everything": {"lag": 2, "mass": 1.10, "motor": 0.9},
 }
 
 
@@ -107,7 +123,11 @@ def wind_for(scenario, steps=STEPS):
         on = t >= 1
         angle = 2 * np.pi * (t[on] - 1) / 8.0
         w[on, 0], w[on, 1] = 2.5 * np.cos(angle), 2.5 * np.sin(angle)
-    elif scenario in ("gusty", "everything"):
+    elif scenario == "fly_in":
+        pass
+    elif scenario in ("fly_in_wind", "fly_in_wind_delay"):
+        w[:, 1] = -2.0
+    elif scenario in ("gusty", "everything", "fly_in_everything"):
         rng = np.random.default_rng(0)
         noise = np.zeros(2)
         for i in range(steps):          # smooth random gusts: Ornstein-Uhlenbeck, 0.5 s memory, ~1.2 m/s spread
@@ -192,6 +212,7 @@ def flight_metrics(rec, wind):
         "max_tilt_deg": float(tilt_deg(rec["quat"][:flown]).max()),
         "time_within_10cm_pct": 100 * float(np.mean(dist[:flown] < 0.10)),
         "recovery_s": (stays * DT if stays is not None else float("nan")) if end_wind < STEPS else float("nan"),
+        "reaches_10cm_s": next((k * DT for k in range(flown) if np.all(dist[k:flown] < 0.10)), float("nan")),
     }
 
 
@@ -209,7 +230,7 @@ def cmd_fly(args):
         for scenario in args.scenarios:
             wind = wind_for(scenario)
             t0 = time.time()
-            traj = jax.device_get(tester._fly(agent, *fly_inputs(tester, wind, PHYSICS.get(scenario))))
+            traj = jax.device_get(tester._fly(agent, *fly_inputs(tester, wind, PHYSICS.get(scenario), START.get(scenario))))
             rec = {k: np.asarray(v)[:, 0] for k, v in traj.items()}
             np.savez_compressed(OUT / "flights" / f"{name}__{scenario}.npz", wind=wind, **rec)
             m = flight_metrics(rec, wind)
@@ -247,26 +268,29 @@ def cmd_limits(args):
             return testers[steps]
 
         for scenario in [s for s in args.scenarios if s in LIMITS]:
-            if scenario == "wind_ramp":
+            away = scenario.endswith("_away")
+            seg_len = 400 if away else SEGMENT                 # 8 s steps when the drone first has to fly in
+            settle = 150 if away else 50                       # judge only after 3 s (fly-in) or 1 s
+            if scenario.startswith("wind_ramp"):
                 tt = np.arange(RAMP_STEPS) * DT
                 wind = np.zeros((RAMP_STEPS, 3), np.float32)
                 wind[:, 0] = np.clip(0.25 * (tt - 2.0), 0.0, None)
                 tester = tester_for(RAMP_STEPS)
-                traj = jax.device_get(tester._fly(agent, *fly_inputs(tester, wind)))
+                traj = jax.device_get(tester._fly(agent, *fly_inputs(tester, wind, None, START.get(scenario))))
                 rec = {k: np.asarray(v)[:, 0] for k, v in traj.items()}
                 labels = np.array([""] * RAMP_STEPS)
                 segment = np.zeros(RAMP_STEPS, int)
             else:
                 physics, names, speed = LADDERS[scenario]
                 parts, labels, segment, winds = [], [], [], []
-                tester = tester_for(SEGMENT)
+                tester = tester_for(seg_len)
                 for i, (phys, label) in enumerate(zip(physics, names)):
-                    w = np.zeros((SEGMENT, 3), np.float32)
-                    w[np.arange(SEGMENT) * DT >= 1.0, 0] = speed
-                    traj = jax.device_get(tester._fly(agent, *fly_inputs(tester, w, phys)))
+                    w = np.zeros((seg_len, 3), np.float32)
+                    w[np.arange(seg_len) * DT >= 1.0, 0] = speed
+                    traj = jax.device_get(tester._fly(agent, *fly_inputs(tester, w, phys, START.get(scenario))))
                     parts.append({k: np.asarray(v)[:, 0] for k, v in traj.items()})
-                    labels += [label] * SEGMENT
-                    segment += [i] * SEGMENT
+                    labels += [label] * seg_len
+                    segment += [i] * seg_len
                     winds.append(w)
                 rec = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
                 wind, labels, segment = np.concatenate(winds), np.array(labels), np.array(segment)
@@ -275,14 +299,15 @@ def cmd_limits(args):
             fails = []
             for seg in np.unique(segment):
                 idx = np.nonzero(segment == seg)[0]
-                k = failure_index(dist[idx], alive[idx], start=50 if scenario != "wind_ramp" else 0)
+                is_ramp = scenario.startswith("wind_ramp")
+                k = failure_index(dist[idx], alive[idx], start=(150 if away else 0) if is_ramp else settle)
                 fails.append(-1 if k < 0 else int(idx[k]))
-                after = idx[50:] if scenario != "wind_ramp" else idx
+                after = idx[(150 if away else 0) if is_ramp else settle:]
                 row = {"model": name, "scenario": scenario, "segment": labels[idx[0]] or "ramp",
                        "max_distance_cm": round(100 * float(dist[after][alive[after]].max()), 1) if alive[after].any() else "",
                        "mean_distance_cm": round(100 * float(dist[after][alive[after]].mean()), 1) if alive[after].any() else "",
                        "crashed": bool((~alive[idx]).any()),
-                       "fails_at": "" if k < 0 else (f"wind {wind[idx[k], 0]:.1f} m/s" if scenario == "wind_ramp"
+                       "fails_at": "" if k < 0 else (f"wind {wind[idx[k], 0]:.1f} m/s" if is_ramp
                                                     else f"{(k) * DT:.1f} s into the segment")}
                 rows.append(row)
                 print(f"{name:20s} {scenario:13s} {row['segment']:22s} max {row['max_distance_cm']} cm  "
@@ -297,10 +322,10 @@ def cmd_limits(args):
     write_rows(OUT / "limits.csv", old + rows)
 
 
-def fly_inputs(tester, wind, physics=None):
-    """The arguments of tester._fly for one flight starting at rest on the target (same as tester.fly)."""
+def fly_inputs(tester, wind, physics=None, start=None):
+    """The arguments of tester._fly for one flight starting at rest at `start` (default: on the target)."""
     from hover_task import nominal_dynamics
-    starts = np.asarray([TARGET], np.float32)
+    starts = np.asarray([TARGET if start is None else start], np.float32)
     targets = np.asarray([TARGET], np.float32)
     dyn = nominal_dynamics(1, motor_tau=tester.task.options.motor_tau, **(physics or {}))
     reset_key, plan_key = jax.random.split(jax.random.PRNGKey(0))
@@ -308,9 +333,11 @@ def fly_inputs(tester, wind, physics=None):
 
 
 def write_rows(path, rows):
-    keys = list(rows[0].keys())
+    keys = []
+    for r in rows:                                   # rows written by older versions may lack newer columns
+        keys += [k for k in r if k not in keys]
     with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=keys)
+        w = csv.DictWriter(f, fieldnames=keys, restval="")
         w.writeheader()
         w.writerows(rows)
 
@@ -573,7 +600,7 @@ def cmd_render(args):
     data = mujoco.MjData(model)
     font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 22)
     small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 17)
-    vid_dir = OUT / "mujoco_videos"
+    vid_dir = OUT / "mujoco_videos" / args.folder
     vid_dir.mkdir(parents=True, exist_ok=True)
 
     def add(scn, kind, size, pos, rgba, mat=None):
@@ -668,7 +695,7 @@ def cmd_render(args):
                 if labels[k]:
                     extra = [labels[k]]
                 if 0 <= fail_k <= k:
-                    msg = (f"LIMIT REACHED: cannot hold 10 cm from {wind[fail_k, 0]:.1f} m/s" if scenario == "wind_ramp"
+                    msg = (f"LIMIT REACHED: cannot hold 10 cm from {wind[fail_k, 0]:.1f} m/s" if scenario.startswith("wind_ramp")
                            else f"LIMIT REACHED with {labels[k]}")
                     draw.rectangle([W - 620, 96, W - 12, 136], fill=(197, 48, 48))
                     draw.text((W - 608, 104), msg, fill=(255, 255, 255), font=small)
@@ -697,6 +724,7 @@ def main():
     p.add_argument("--scenarios", nargs="+", default=list(SCENARIOS))
     p.add_argument("--calls", type=int, default=1000, help="bench: decisions to time per model")
     p.add_argument("--all-modes", action="store_true", help="bench: also time the modes too slow for a laptop")
+    p.add_argument("--folder", default="", help="render: subfolder of mujoco_videos/ for the videos")
     a = p.parse_args()
     {"fly": cmd_fly, "bench": cmd_bench, "plot": cmd_plot, "animate": cmd_animate, "render": cmd_render, "limits": cmd_limits}[a.command](a)
 

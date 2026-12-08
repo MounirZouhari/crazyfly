@@ -1,0 +1,4 @@
+{
+  "stop_reason": "did not lift off in 2.5 s: raise --hover-pct by 2-4 (or charge the battery)",
+  "motors_started": true
+}

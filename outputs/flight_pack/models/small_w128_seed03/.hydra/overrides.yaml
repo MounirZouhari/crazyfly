@@ -1,0 +1,16 @@
+- seed=3
+- max_steps=1000000
+- encoder.encoder_dim=128
+- world_model.latent_dim=128
+- env.num_envs=16
+- env.utd_ratio=1.0
+- seed_steps=512
+- +env.task.obs_command=latest
+- tdmpc2.q_dropout_off=True
+- tdmpc2.official_entropy=True
+- world_model.policy_adam_eps=1e-5
+- world_model.predict_continues=True
+- tdmpc2.continue_loss_scale=1.0
+- fresh_plan_after_reset=True
+- world_model.lr_decay=True
+- world_model.lr_decay_total_steps=1000000
