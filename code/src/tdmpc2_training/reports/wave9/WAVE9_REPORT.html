@@ -1,0 +1,320 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>Wave 9 report</title><style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: 'DejaVu Sans', Arial, sans-serif; color: #191919; font-size: 10pt; line-height: 1.45; }
+h1 { font-size: 20pt; margin: 0 0 4px; }
+h2 { font-size: 13.5pt; margin: 22px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #257de0; break-after: avoid; }
+h3 { font-size: 11pt; margin: 14px 0 4px; break-after: avoid; }
+h4 { font-size: 10pt; margin: 10px 0 3px; color: #444; break-after: avoid; }
+p { margin: 4px 0 7px; }
+p.li { margin: 2px 0 2px 10px; }
+.sub { color: #666; margin-bottom: 14px; }
+.box { background: #f3f7fd; border-left: 4px solid #257de0; padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
+.warn { background: #fff5ec; border-left-color: #f47230; }
+.good { background: #eefaf5; border-left-color: #00b894; }
+img { width: 100%; margin: 6px 0 2px; break-inside: avoid; }
+.cap { font-size: 8.5pt; color: #555; margin: 0 0 12px; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 8.8pt; break-inside: avoid; }
+th, td { border-bottom: 1px solid #e3e3e3; padding: 3px 5px; text-align: left; vertical-align: top; }
+th { background: #f5f5f5; font-weight: bold; }
+table.res { font-size: 7.6pt; }
+code { font-family: 'DejaVu Sans Mono', monospace; font-size: 8.6pt; background: #f4f4f4; padding: 0 3px; }
+ul { margin: 4px 0 8px 18px; padding: 0; } li { margin: 2px 0; }
+.pb { break-before: page; }
+</style></head><body>
+<h1>Wave 9: teaching the medium model the real drone's delay</h1>
+<div class="sub">What changed after the 7 December 2026 flights, why, and what the retraining found · 8 December 2026</div>
+
+<div class="box">
+<b>In one paragraph.</b> On 7 December the medium model hovered, but 11–15 cm off the target and bobbing up and down.
+The flight logs show why: the real drone reacts to a command about 3 control steps (≈ 60 ms) later than the
+simulator the model was trained in, and the model had only ever practised with 0–1 steps of delay. Put that same
+delay into the simulator and the same model shows the same error (11.8 cm). So I retrained exactly the same model
+recipe, changing only the practice conditions: random delays of 0–4 steps (one version) or 0–8 steps (another),
+and slower motors (10–100 ms instead of 10–50 ms). A second pair of models also practises following a target that
+moves (still, slow or fast, up to 1 m/s). Each version was trained 11 times (11 "seeds") on Narval, tested in
+the same fixed conditions, and compared with statistics. The flight script and the flight page can now follow
+OptiTrack object 90.
+</div>
+<div class="box good">
+<b>Result.</b> At the real drone's delay the retrained models hover 1.2–2.0 cm from the target instead of 6.4–12.7 cm, and
+follow a target moving at 0.5 m/s within 3–5 cm, with no loss in plain hovering. Delay 0–4 and 0–8 are <i>not</i> the same:
+0–8 survives much longer delays but is slower with fast targets and weaker in strong wind. <b>For the lab: hover with
+"Delay 4" (backup "Delay 8"), follow object 90 with "Follow" at up to 0.5 m/s.</b> All three are in the flight page.
+</div>
+
+<h2>1. Why the drone wobbled</h2>
+<p><b>What "delay" means here.</b> Every 20 ms (one <i>step</i>) the laptop reads the drone's position from OptiTrack,
+the model decides a command (thrust and turning speeds) and the radio sends it. On the real drone each part takes
+time: OptiTrack processing and Wi-Fi, the model's thinking (13 ms), the radio, the drone's firmware, and the motors
+spinning up. The model only sees the result of a command some time later. If it was never trained with that
+waiting time, it keeps pushing because it does not see an effect yet, overshoots, corrects too late, and the drone
+bobs up and down.</p>
+
+<p><b>How I measured it.</b> For every 20 ms step of yesterday's flights I compared the command sent with what the drone
+did afterwards: its gyro (turning) and its up/down acceleration. The time shift where the two match best
+(the peak of the <i>cross-correlation</i>) is the response time. I measured the same way on simulated flights with the
+same model, for every combination of delay (0, 2, 3, 4, 5 steps) and motor lag (20, 50, 100 ms), and looked
+for the simulated drone whose response matches the real one.</p>
+
+<img src="fig/f1_delay_xcorr.png">
+<div class="cap">Figure 1. The dot marks each curve's peak: how long after a command the drone responds most. The real drone
+(orange) peaks at 80 ms for turning and 120 ms for thrust; the simulator as trained (gray) peaks at 20 ms and 60 ms.
+With 3 steps of delay and 50 ms motor lag (blue), the simulator's peaks move to where the real ones are (within one step).</div>
+
+<table>
+<tr><th>Simulator setting</th><th>Turn peak (steps)</th><th>Thrust peak (steps)</th><th>Hover error</th></tr>
+<tr><td>no delay, motor 20 ms (what the model trained on)</td><td>1</td><td>3</td><td>1.6 cm</td></tr>
+<tr><td>2 steps, motor 50 ms</td><td>4</td><td>5–6</td><td>6.8 cm</td></tr>
+<tr><td>3 steps, motor 20 ms</td><td>4</td><td>6</td><td>10.4 cm</td></tr>
+<tr><td>3 steps, motor 50 ms</td><td>5</td><td>6–7</td><td>12.2 cm</td></tr>
+<tr><td>4 steps, motor 50 ms</td><td>6</td><td>7–8</td><td>14.2 cm</td></tr>
+<tr><td>5 steps, motor 100 ms</td><td>7</td><td>9–11</td><td>fell after 2.5 s</td></tr>
+<tr><td><b>real drone, 7 Dec (good flights)</b></td><td><b>4</b></td><td><b>6–7</b></td><td><b>11–15 cm</b></td></tr>
+</table>
+<p>The real drone sits between "2 steps + slow motors" and "3 steps"; I call <b>3 steps + 50 ms motors</b> the
+best estimate (<code>real_est</code> in the tests) and <b>4 steps + 50 ms</b> the slightly harsher "real" test
+condition. Both measurements were made the same way (in closed loop, with the model flying), so they compare fairly.</p>
+
+<img src="fig/f2_height_wobble.png">
+<div class="cap">Figure 2. Height error during hover. Without delay the simulated drone barely moves (gray). With a 3-step
+delay it bobs by 10–30 cm about once a second (blue), like the real drone (orange). The real drone also sits lower on
+average: that part comes from thrust calibration and battery sag, which the delay does not explain.</div>
+
+<div class="box warn"><b>What this rules out.</b> The laptop's thinking time is part of the delay (13 ms of ≈ 60 ms) but
+the model is never late: 95 % of decisions took under 16.5 ms of the 20 ms. In Narval's tests the full planner (which
+would need a GPU) is no better than the laptop's small planner (100 % vs 99.5 % success, 1.1 vs 1.2 cm). A faster
+computer would shave less than one step; the fix is to train with the delay.</div>
+
+<h2>2. What I changed in training, and what I kept</h2>
+<p><b>Kept exactly</b> (the recipe of the model that flew, <code>w4_rate_idr_nofix</code>): network width 256,
+16 simulated drones in parallel, 1 million training steps in two halves, learning-rate decay, thrust + turning-speed
+commands up to 2 rad/s, inner-loop strength 0.7–1.4×, 5-step memory, no extra TD-MPC2 fixes, the same reward,
+the same starting positions. The configuration check confirms that <i>nothing</i> outside the practice conditions differs.</p>
+<p><b>Changed</b> (domain randomisation: each simulated flight draws a new value at random, so the model learns to cope
+with the whole range instead of one exact drone):</p>
+<img src="fig/f3_ranges.png">
+<div class="cap">Figure 3. Practice ranges before and after. The orange band is what the real drone measured.</div>
+<ul>
+<li><b>Command delay 0–4 steps</b> (0–80 ms): covers the real ≈ 3 with one step of margin. Smaller ranges keep the model
+precise when the delay is short.</li>
+<li><b>Command delay 0–8 steps</b> (0–160 ms): your "try also with 8". Much more margin (e.g. a slower radio day,
+Wi-Fi hiccups), but a model that must also handle 160 ms may become more cautious and less precise at 60 ms. Only
+the tests can say which matters more, so both were trained on the same 11 seeds.</li>
+<li><b>Motor lag 10–100 ms</b> (was 10–50): the logs fit 20–100 ms. A Nov 23 test (wave 8) had already found
+that 10–100 ms helps.</li>
+</ul>
+<p>To make room for 8 steps the simulator's command queue grew from 4 to 8 entries. A check confirms that with the old
+settings the new simulator gives <i>bit-identical</i> flights to the old one, so nothing else moved.</p>
+
+<h2>3. The follow models (moving target)</h2>
+<p>The two follow models (delay 0–4 and 0–8) also practise with a moving target. In each practice flight the target
+either stays still (30 % of flights, so hovering stays a core skill) or moves along a smooth random path made of two slow
+waves per direction, like an object carried by hand: top speed 0.1–1.0 m/s, up to ±1.2 m sideways and ±0.4 m up/down.</p>
+<img src="fig/f4_targets.png">
+<div class="cap">Figure 4. What the follow models practise on: smooth wandering targets (left), and the spread of top speeds (right).</div>
+<p><b>What the model sees.</b> The model is told its position and speed <i>relative to the target</i>: "you are 20 cm
+behind it and it is pulling away at 0.4 m/s". For a still target that is exactly what the hover model always saw, so
+a follow model is also a hover model, and on the real drone the same position shift works. The flight script sends the
+target's velocity too (estimated from OptiTrack). A check confirms that a still target gives exactly the hover observation
+and reward.</p>
+
+<h2>4. How it was checked</h2>
+<h3>Before training (laptop and Narval GPU, all passed)</h3>
+<table>
+<tr><th>Check</th><th>What it proves</th></tr>
+<tr><td>1. Bit-identical to the old simulator</td><td>with the old settings (delay 0–1 and 0–4) every position is the same as before the change</td></tr>
+<tr><td>2. Delay draws</td><td>each flight's delay covers exactly 0–4 or 0–8</td></tr>
+<tr><td>3. Delay meaning</td><td>a delay of L = 1, 4, 6, 8 steps is exactly "the same commands, sent L steps later"</td></tr>
+<tr><td>4. Target paths</td><td>30 % still, top speed ≤ 1 m/s, never beyond ±1.2 m / ±0.4 m, never below 0.5 m height</td></tr>
+<tr><td>5. Relative observation</td><td>at every step the numbers the model sees match position/velocity minus the target's</td></tr>
+<tr><td>6. Still target = hover</td><td>the follow option with a still target changes nothing</td></tr>
+<tr><td>7. Parallel drones</td><td>16 drones with moving targets end and restart correctly</td></tr>
+<tr><td>8. Configs</td><td>the four new configs differ from the flown recipe only in the intended settings</td></tr>
+<tr><td>GPU smoke test</td><td>a short follow + delay-8 training on Narval, then every test script on it</td></tr>
+</table>
+<h3>After training (every seed, the laptop's 64×2 planner)</h3>
+<ul>
+<li><b>Follow test</b>: 50 fixed starts × target motions (still; back-and-forth at 0.25 / 0.5 / 1.0 m/s; circles at
+0.5 / 1.0 m/s; up-down; random hand-like paths) × conditions (no delay; real_est 3 steps; real 4 steps; real + 2 m/s
+wind; 6 steps; 8 steps). Score: median distance to the target over the last 7 s of each 10 s flight.</li>
+<li><b>Real-delay stress test</b>: hover at delays 3–8 with wind 2–4 m/s, an 8 m/s gust, 20 % extra mass, weak motors,
+and everything at once.</li>
+<li><b>Regression tests</b>: the usual hover test and the 22 Nov stress test, to make sure nothing got worse without delay.</li>
+<li><b>References</b>: the same follow and real-delay tests on the model that flew (5 seeds of its recipe, incl. the flown seed 4)
+and on the small model's recipe.</li>
+</ul>
+<p><b>Statistics.</b> Training is random: the same recipe gives a better or worse model depending on the seed. So each recipe
+is trained 11 times and judged by its <i>average</i> over seeds, with a 95 % interval from resampling the seeds (bootstrap, 10 000 times).
+Two recipes differ only when the interval of their difference excludes zero. The seed for the lab is the best of 11 on the
+real-delay tests; picking the best of 11 flatters it a little, so each recipe's median seed is reported too.</p>
+
+<h2>5. Following object 90 in the lab</h2>
+<p>The flight script (<code>--follow-rb-id 90</code>) and the flight page ("Follow an object") now: take off and hover as
+before; after the climb and 2 s of hover, fly to a point above object 90 (default 0.5 m) and chase it. Safety:</p>
+<ul>
+<li>the target point never moves faster than the speed cap (default 0.8 m/s; the models trained up to 1.0);</li>
+<li>it stays within a circle around the take-off spot (default 1 m) and between 0.6 m and 1.5 m height;</li>
+<li>if object 90 is lost, the drone holds the last point; the motors stop if the drone drifts more than 0.8 m from the point;</li>
+<li>when time is up it flies back over the take-off spot, then lands as before;</li>
+<li>it warns if the chosen model was never trained on moving targets.</li>
+</ul>
+<img src="fig/f5_follow_sim.png">
+<div class="cap">Figure 5. Simulated flight of the full flight script (yesterday's medium model, no delay): the object circles
+at 0.5 m/s; after catching up (2 s) the drone stays 2.2 cm from the target (median).</div>
+<h2 class='pb'>6. Results</h2><p>11 seeds per new recipe (44 trained models, 284 Narval jobs, none failed), 5 seeds for the flown recipe. Every number is a mean over
+seeds; the full tables with intervals are in the appendix. "Error" is the median distance to the target over the last 7 s
+of each flight, in the simulator.</p>
+
+<h3>6.1 Hovering under the real delay: fixed</h3>
+<img src="fig/r1_delay_curve.png">
+<div class="cap">Figure 6. Hover error against the command delay in the test (50 fixed starts per seed; motor lag 50–80 ms).
+Thin bars: 95 % interval over seeds. In the orange band (the real drone) every new model stays at 1–6 cm.</div>
+<table>
+<tr><th>Hover, still target</th><th>no delay</th><th>3 steps (real estimate)</th><th>4 steps</th><th>6 steps</th><th>8 steps</th></tr>
+<tr><td>model flown on Dec 7</td><td>1.0 cm</td><td>6.4 cm</td><td>12.7 cm</td><td>40 cm, 72 % crash</td><td>100 % crash</td></tr>
+<tr><td>new: delay 0–4</td><td>1.1 cm</td><td><b>1.2 cm</b></td><td><b>1.9 cm</b></td><td>8.8 cm, 2 % crash</td><td>36 cm, 42 % crash</td></tr>
+<tr><td>new: delay 0–8</td><td>1.3 cm</td><td><b>1.6 cm</b></td><td><b>2.0 cm</b></td><td><b>3.2 cm</b></td><td><b>7.1 cm, no crash</b></td></tr>
+<tr><td>new: follow, delay 0–4</td><td>2.0 cm</td><td>2.9 cm</td><td>3.5 cm</td><td>8.5 cm</td><td>24 cm, 12 % crash</td></tr>
+</table>
+<div class="box good"><b>Main result.</b> At the real drone's delay the retrained models hover 4–7× closer to the target than
+the model that flew (1.2–2.0 cm instead of 6.4–12.7 cm), and all differences against the flown recipe are significant
+(the 95 % interval of the difference excludes zero). Without any delay they are as precise as before (1.1–1.3 cm vs 1.0 cm).
+Under the real delay plus 2 m/s wind they stay at 3–5 cm (flown: 12.5 cm); with an 8 m/s gust 2 cm (flown: 16 cm, 8 % crash).</div>
+
+<h3>6.2 Delay 4 or delay 8? Not the same: a trade-off</h3>
+<ul>
+<li><b>At the real delay they hover equally well</b> (1.2 vs 1.6 cm at 3 steps; 1.9 vs 2.0 cm at 4).</li>
+<li><b>Delay 8 has a much larger safety margin</b>: at 6 steps 3.2 vs 8.8 cm, at 8 steps 7 cm with no crash vs 36 cm with 42 %
+crashes. If the real delay is ever longer than measured (weak radio link, Wi-Fi spikes, laptop slower on battery), delay 8 still flies.
+Its commands are also smoother (thrust change per step 7 vs 10 points in the simulated flights).</li>
+<li><b>Delay 8 is slower to chase fast targets</b>: following a 1 m/s target it lags 17–41 cm vs 10–24 cm for delay 4 (significant).
+Having learned that its commands may arrive 160 ms late, it moves more cautiously.</li>
+<li><b>Delay 8 pays for its margin when there is no delay</b> (section 6.4): in strong steady wind, with heavy loads and with
+weak motors it is clearly worse than delay 4. At the real delay with weaker motors (battery sag) delay 4 is also a little better
+(4.5 vs 6.2 cm; flown model 27 cm).</li>
+</ul>
+<p>So: <b>hover with delay 0–4 first</b>: as precise at the measured delay, better with battery sag, extra weight and wind,
+and still fine up to 5–6 steps of delay (3.6 cm at 5, 9 cm at 6). <b>Keep delay 0–8 as the backup</b> if delay 4 still bobs on
+the real drone, which would mean the real delay is longer than measured. <b>For following, the follow model (delay 0–4).</b></p>
+
+<h3>6.3 Following a moving target</h3>
+<img src="fig/r2_follow.png">
+<div class="cap">Figure 7. Distance to a moving target at the real-estimate delay (3 steps), per target motion. Mean over seeds, 95 % interval.</div>
+<ul>
+<li><b>Slow targets (≤ 0.5 m/s): all new models follow within 2–8 cm</b>, better than the flown model (6–7 cm), because they no
+longer wobble. The follow model stays 3–5 cm from a target moving at 0.5 m/s.</li>
+<li><b>Practising with moving targets helps</b>: the follow model (delay 0–4) is 3.4 cm closer than the hover model with the same
+delay range, averaged over moving targets and delayed conditions (significant), and much better on the fastest circle (19 vs 24–27 cm).
+The price: a little hover precision (2.9 vs 1.2 cm still, at 3 steps).</li>
+<li><b>Fast targets (1 m/s) remain hard for every model</b>: 10–19 cm at best, and the flown model is about as good there as the follow
+model. With 60–80 ms of delay, a 1 m/s target moves 6–8 cm before any command takes effect. <b>Use a speed cap of 0.5 m/s</b> in the lab.</li>
+<li>Training with 0–8 steps <i>and</i> moving targets (follow, delay 0–8) did not beat follow, delay 0–4 on following, and is the most
+sluggish at 1 m/s; it is not recommended.</li>
+</ul>
+
+<h3>6.4 What got worse: the price of delay training</h3>
+<p><b>Plain hover without delay is unchanged</b> (task_eval, 580 flights per seed from many starts): success 100 % for
+delay 0–4 and delay 0–8 (flown recipe 100 %), median error 1.2 and 1.2 cm (flown 1.1 cm). The follow models are slightly less
+precise when hovering (2.1 and 3.4 cm, 99.7–99.8 % success).</p>
+<p><b>The price of delay training appears in the Nov 22 stress set, which has no delay:</b></p>
+<table>
+<tr><th>No delay</th><th>flown recipe</th><th>delay 0–4</th><th>delay 0–8</th><th>follow 0–4</th></tr>
+<tr><td>steady wind 4 m/s</td><td>6.7 cm</td><td>9.0 cm</td><td>21.2 cm</td><td>8.5 cm</td></tr>
+<tr><td>steady wind 5 m/s</td><td>15.1 cm</td><td>24.8 cm</td><td>46.3 cm</td><td>19.9 cm</td></tr>
+<tr><td>30 % extra mass</td><td>16.8 cm</td><td>13.0 cm</td><td>37.7 cm</td><td>13.6 cm</td></tr>
+<tr><td>motors at 80 %</td><td>1.7 cm</td><td>2.1 cm</td><td>10.6 cm</td><td>5.4 cm</td></tr>
+<tr><td>gust 8–10 m/s</td><td>1.1 cm</td><td>1.2 cm</td><td>1.3 cm</td><td>2.1–7.0 cm</td></tr>
+<tr><td>motor lag 200 ms</td><td>(not in this table)</td><td>34 cm</td><td>12 cm</td><td>–</td></tr>
+</table>
+<p>A model that must expect commands up to 160 ms late cannot push as hard against a strong steady force; Nov 23's wave 8 saw
+the same with delays 0–3. In the lab (indoors, no wind, a 30 % heavier drone is unlikely) this matters less than the delay, but
+weak motors (low battery) do matter: one more reason to hover with delay 0–4 first.</p>
+<p>One condition crashed every model, old and new: everything at once (delay 4, slow motors, inner loop at 0.6× strength, 3 m/s wind,
+15 % extra mass, 15 % weaker motors). Its inner-loop strength is below anything trained (0.7–1.4×); it is a limit, not a regression.</p>
+
+<h3>6.5 The new models through the real flight script (simulator)</h3>
+<table>
+<tr><th>Simulated flight, delay 3 steps, motor 50 ms</th><th>Result</th></tr>
+<tr><td>Delay 0–4 (seed 3), hover 8 s at 1.3 m</td><td>2.0 cm off, height 1.29 m, max tilt 5°: PASS</td></tr>
+<tr><td>Delay 0–8 (seed 9), hover 8 s at 1.3 m</td><td>1.6 cm off, height 1.31 m, max tilt 8°: PASS</td></tr>
+<tr><td>Flown model (seed 4), same flight</td><td>11.6 cm off, height 1.20 m, max tilt 27°: FAIL (as on the real drone)</td></tr>
+<tr><td>Follow (seed 4), object circling at 0.5 m/s</td><td>2.5 cm behind the target (median), 4.8 cm 90th percentile</td></tr>
+<tr><td>Follow (seed 4), object back and forth at 0.8 m/s</td><td>5.3 cm (median), 19.9 cm 90th percentile (at the turns)</td></tr>
+<tr><td>Flown model, object circling at 0.5 m/s</td><td>12.3 cm (median)</td></tr>
+</table>
+<p>Decisions take 12–13 ms on the laptop when it is plugged in (limit 20 ms), the same as the flown model: same network size.</p>
+<h2>7. What to fly in the lab</h2>
+<div class="box"><b>Before each session:</b> charger plugged in (decisions are 2–3× slower on battery), laptop on "full speed",
+battery charged, rigid body front along +X. Same hover thrust as on Dec 7 (62 %); raise it 2–4 if it sits low.</div>
+<table>
+<tr><th>#</th><th>Flight page settings</th><th>What to look for</th></tr>
+<tr><td>1</td><td><b>Delay 4</b>, small planner, 1.3 m, 8 s hover</td><td>Hover should be steady: no 1-second up-down bobbing; error a few cm
+(height offset from thrust aside). Compare with the Dec 7 log in the history panel.</td></tr>
+<tr><td>2</td><td><b>Delay 8</b>, same settings</td><td>Same check. If delay 4 still bobs and delay 8 does not, the real delay is longer
+than measured: use delay 8. Otherwise keep delay 4 (better with a sagging battery).</td></tr>
+<tr><td>3</td><td><b>Follow</b> model, follow ON, object 90 held still, 0.5 m above, speed cap 0.3 m/s</td><td>First a still object: the drone
+should fly to above it and stay.</td></tr>
+<tr><td>4</td><td>Follow, carry object 90 slowly (walking pace ≤ 0.3 m/s), cap 0.3</td><td>Drone follows inside the 1 m circle.</td></tr>
+<tr><td>5</td><td>Follow, cap 0.5 m/s, move a bit faster</td><td>Expected ~5 cm lag. Do not go past 0.5 m/s before this works.</td></tr>
+</table>
+<p>Run each one in the simulator first from the flight page ("Simulate"); with "Follow an object" on, the simulator moves a fake
+object 90 (circle, back-and-forth or random). Models: <code>outputs/flight_pack/models/delay4_w256_seed03</code>,
+<code>delay8_w256_seed09</code>, <code>follow4_w256_seed04</code>.</p>
+
+<h2 class="pb">8. Honest limits</h2>
+<ul>
+<li>The simulator is still a simulator: the delay explains the up-down wobble, not the few-cm low height (thrust
+calibration, battery sag). Raising "Hover thrust" by 2–4 % in the flight page is still the fix for that part.</li>
+<li>The best estimate of the delay comes from flights where the model itself was flying; the measurement and the simulator
+were treated the same way, but different noise on the real drone can shift a peak by one step.</li>
+<li>The follow models practised with a perfectly known target velocity; on the real drone it is estimated from
+OptiTrack, smoothed, and capped. Start slow (0.3 m/s cap) and raise it.</li>
+<li>The laptop went to sleep at 1:20 AM, which cut the Narval connection; training started at 11:48 instead of overnight.
+The laptop is now kept awake while jobs run (do not close the lid).</li>
+</ul>
+<h2>9. Where everything is</h2>
+<table>
+<tr><th>File</th><th>What</th></tr>
+<tr><td><code>hover_task.py</code></td><td>simulator: 8-step command queue, minimum delay, moving targets, relative observation</td></tr>
+<tr><td><code>tdmpc2_jax/config_b9_*.yaml</code></td><td>the four recipes (lag4, lag8, follow_lag4, follow_lag8)</td></tr>
+<tr><td><code>check_wave9.py</code></td><td>the eight checks</td></tr>
+<tr><td><code>follow_eval.py</code>, <code>stress_eval.py --set real</code></td><td>the tests</td></tr>
+<tr><td><code>analyse_b9.py</code></td><td>averages, intervals, comparisons, seed pick</td></tr>
+<tr><td><code>cluster/launch_b9.sh</code></td><td>the Narval jobs (4 recipes × 11 seeds + references)</td></tr>
+<tr><td><code>hardware/fly_tdmpc2.py</code>, <code>hardware/flight_ui*</code></td><td>follow mode, flight page controls</td></tr>
+<tr><td><code>reports/wave9/</code></td><td>this report, its figures, the delay measurement (<code>xcorr.py</code>, <code>runs.txt</code>)</td></tr>
+</table>
+<h2 class='pb'>Appendix: every number</h2><p>Output of <code>analyse_b9.py</code>, all seeds. Brackets: 95 % bootstrap interval over seeds.</p><p>Mean over seeds, 95 % bootstrap interval in brackets. Error = median distance to the target over the last 7 s of each flight (cm), lower is better. Success = that error under 10 cm. Planner 64x2 (the laptop&#x27;s).</p>
+<p>Seeds with follow results: w9_lag4 11, w9_lag8 11, w9_follow_lag4 11, w9_follow_lag8 11, w4_rate_idr_nofix 5, w4_rate_idr_w128 5</p>
+<h3>Follow test (still = plain hover)</h3>
+<h4>nominal</h4>
+<table class='res'><tr><th>motion</th><th>w9_lag4</th><th>w9_lag8</th><th>w9_follow_lag4</th><th>w9_follow_lag8</th><th>w4_rate_idr_nofix</th><th>w4_rate_idr_w128</th></tr><tr><td>still</td><td>1.1 [1.0, 1.2]</td><td>1.3 [1.0, 1.5]</td><td>2.0 [1.7, 2.5]</td><td>3.2 [2.5, 4.1]</td><td>1.0 [0.9, 1.1]</td><td>1.2 [1.0, 1.4]</td></tr><tr><td>line_0.25</td><td>1.2 [1.1, 1.3]</td><td>1.4 [1.2, 1.6]</td><td>2.0 [1.7, 2.5]</td><td>3.2 [2.4, 4.0]</td><td>1.1 [0.9, 1.2]</td><td>1.2 [1.0, 1.4]</td></tr><tr><td>line_0.5</td><td>1.5 [1.4, 1.6]</td><td>2.7 [2.5, 3.0]</td><td>2.2 [1.8, 2.8]</td><td>3.5 [2.8, 4.2]</td><td>1.1 [1.1, 1.2]</td><td>1.5 [1.3, 1.6]</td></tr><tr><td>line_1.0</td><td>6.3 [5.5, 7.1]</td><td>14.5 [13.4, 15.8]</td><td>7.2 [4.5, 10.8]</td><td>13.0 [10.7, 15.3]</td><td>3.8 [3.5, 4.0]</td><td>3.5 [2.9, 4.3]</td></tr><tr><td>circle_0.5</td><td>2.3 [2.1, 2.5]</td><td>5.0 [4.6, 5.5]</td><td>2.6 [2.2, 3.1]</td><td>4.3 [3.5, 5.1]</td><td>1.4 [1.4, 1.5]</td><td>1.8 [1.6, 2.0]</td></tr><tr><td>circle_1.0</td><td>16.9 [13.2, 20.7]</td><td>32.8 [28.6, 37.1]</td><td>14.2 [12.1, 16.3]</td><td>34.2 [28.7, 39.9]</td><td>10.4 [8.6, 12.2]</td><td>7.7 [7.4, 8.1]</td></tr><tr><td>vertical_0.3</td><td>1.1 [1.0, 1.2]</td><td>1.3 [1.1, 1.6]</td><td>2.0 [1.7, 2.5]</td><td>3.3 [2.5, 4.1]</td><td>1.0 [0.9, 1.2]</td><td>1.2 [1.0, 1.4]</td></tr><tr><td>random_0.5</td><td>2.7 [2.5, 3.0]</td><td>5.8 [5.4, 6.2]</td><td>3.1 [2.7, 3.5]</td><td>6.7 [5.5, 8.0]</td><td>1.7 [1.6, 1.9]</td><td>2.0 [1.7, 2.2]</td></tr><tr><td>random_1.0</td><td>6.1 [5.5, 6.8], crash 0%</td><td>13.4 [12.4, 14.4]</td><td>7.1 [6.0, 8.2]</td><td>17.1 [15.1, 19.0]</td><td>3.8 [3.4, 4.2]</td><td>3.9 [3.3, 4.5]</td></tr></table>
+<h4>real_est</h4>
+<table class='res'><tr><th>motion</th><th>w9_lag4</th><th>w9_lag8</th><th>w9_follow_lag4</th><th>w9_follow_lag8</th><th>w4_rate_idr_nofix</th><th>w4_rate_idr_w128</th></tr><tr><td>still</td><td>1.2 [1.0, 1.4]</td><td>1.6 [1.3, 1.9]</td><td>2.9 [2.3, 3.5]</td><td>4.5 [3.4, 5.8]</td><td>6.4 [5.4, 7.2]</td><td>10.4 [8.8, 12.5]</td></tr><tr><td>line_0.25</td><td>1.3 [1.1, 1.6]</td><td>1.8 [1.4, 2.1]</td><td>3.0 [2.3, 3.7]</td><td>4.5 [3.4, 5.8]</td><td>6.4 [5.5, 7.1]</td><td>9.9 [8.7, 11.3]</td></tr><tr><td>line_0.5</td><td>2.4 [2.1, 2.6]</td><td>3.3 [3.0, 3.6]</td><td>3.1 [2.5, 3.7]</td><td>4.9 [3.8, 6.1]</td><td>6.5 [5.7, 7.3]</td><td>10.1 [8.9, 11.5]</td></tr><tr><td>line_1.0</td><td>10.9 [10.0, 11.8]</td><td>18.2 [17.1, 19.4]</td><td>9.7 [7.3, 12.9], crash 0%</td><td>13.7 [11.8, 15.7]</td><td>10.3 [9.7, 11.0]</td><td>11.6 [10.9, 12.3]</td></tr><tr><td>circle_0.5</td><td>3.9 [3.6, 4.3]</td><td>5.9 [5.6, 6.4]</td><td>3.8 [3.2, 4.3]</td><td>5.8 [4.8, 7.0]</td><td>6.8 [6.0, 7.4], crash 1%</td><td>10.0 [9.2, 11.4]</td></tr><tr><td>circle_1.0</td><td>24.2 [21.8, 26.6]</td><td>41.0 [35.4, 46.9], crash 0%</td><td>18.9 [16.8, 21.4], crash 0%</td><td>36.3 [30.3, 42.6]</td><td>19.0 [16.6, 21.1], crash 1%</td><td>15.1 [14.2, 15.9], crash 0%</td></tr><tr><td>vertical_0.3</td><td>1.3 [1.1, 1.5]</td><td>1.7 [1.5, 2.0]</td><td>3.0 [2.4, 3.7]</td><td>4.7 [3.5, 6.0]</td><td>6.4 [5.5, 7.1]</td><td>10.2 [8.8, 11.8]</td></tr><tr><td>random_0.5</td><td>4.4 [4.1, 4.7]</td><td>6.7 [6.3, 7.2]</td><td>4.6 [4.0, 5.2]</td><td>8.0 [6.9, 9.3]</td><td>7.4 [6.6, 8.1]</td><td>10.5 [9.6, 11.5]</td></tr><tr><td>random_1.0</td><td>10.0 [9.3, 10.8]</td><td>17.3 [16.3, 18.2]</td><td>9.9 [8.8, 11.0], crash 0%</td><td>17.5 [15.9, 19.2]</td><td>10.4 [9.4, 11.6]</td><td>12.2 [11.5, 12.9], crash 2%</td></tr></table>
+<h4>real</h4>
+<table class='res'><tr><th>motion</th><th>w9_lag4</th><th>w9_lag8</th><th>w9_follow_lag4</th><th>w9_follow_lag8</th><th>w4_rate_idr_nofix</th><th>w4_rate_idr_w128</th></tr><tr><td>still</td><td>1.9 [1.3, 3.0]</td><td>2.0 [1.6, 2.3]</td><td>3.5 [2.9, 4.2]</td><td>5.7 [4.5, 7.0]</td><td>12.7 [11.8, 13.6], crash 1%</td><td>20.0 [18.5, 21.9]</td></tr><tr><td>line_0.25</td><td>1.9 [1.4, 2.7]</td><td>2.1 [1.7, 2.5]</td><td>3.6 [2.9, 4.2]</td><td>5.6 [4.4, 6.9]</td><td>13.1 [12.0, 14.2], crash 0%</td><td>20.4 [18.6, 22.3], crash 1%</td></tr><tr><td>line_0.5</td><td>3.3 [2.5, 4.7]</td><td>3.7 [3.4, 4.1]</td><td>3.8 [3.2, 4.4]</td><td>6.0 [4.7, 7.3]</td><td>13.0 [12.0, 14.1], crash 1%</td><td>19.8 [18.2, 21.7]</td></tr><tr><td>line_1.0</td><td>12.3 [11.6, 12.9], crash 0%</td><td>18.7 [17.7, 19.7]</td><td>10.9 [8.6, 14.0], crash 1%</td><td>14.2 [12.2, 16.2]</td><td>16.1 [15.4, 16.9], crash 4%</td><td>22.2 [21.0, 23.5], crash 2%</td></tr><tr><td>circle_0.5</td><td>4.9 [4.3, 5.7]</td><td>6.4 [6.1, 6.7]</td><td>4.5 [3.9, 5.1]</td><td>6.9 [5.9, 8.0]</td><td>13.4 [12.7, 14.4], crash 1%</td><td>20.1 [18.6, 22.2], crash 2%</td></tr><tr><td>circle_1.0</td><td>27.4 [24.7, 30.2], crash 0%</td><td>43.7 [37.5, 49.9], crash 0%</td><td>19.0 [17.0, 21.5], crash 0%</td><td>36.3 [29.9, 42.9]</td><td>24.4 [21.8, 27.3], crash 9%</td><td>27.5 [25.6, 29.2], crash 5%</td></tr><tr><td>vertical_0.3</td><td>2.0 [1.4, 3.0]</td><td>2.1 [1.8, 2.4]</td><td>3.6 [2.9, 4.3]</td><td>5.9 [4.6, 7.2]</td><td>13.2 [11.9, 14.7], crash 1%</td><td>19.8 [18.2, 22.3], crash 2%</td></tr><tr><td>random_0.5</td><td>5.2 [4.8, 5.7]</td><td>7.2 [6.8, 7.7]</td><td>5.4 [4.8, 6.0], crash 0%</td><td>8.9 [7.9, 10.1]</td><td>13.9 [13.4, 14.5], crash 2%</td><td>21.2 [19.8, 23.3], crash 0%</td></tr><tr><td>random_1.0</td><td>11.3 [10.6, 12.0]</td><td>18.5 [17.5, 19.4]</td><td>10.6 [9.6, 11.9], crash 1%</td><td>18.0 [16.3, 19.7]</td><td>16.4 [15.5, 17.4], crash 2%</td><td>23.1 [21.8, 24.6], crash 6%</td></tr></table>
+<h4>real_wind</h4>
+<table class='res'><tr><th>motion</th><th>w9_lag4</th><th>w9_lag8</th><th>w9_follow_lag4</th><th>w9_follow_lag8</th><th>w4_rate_idr_nofix</th><th>w4_rate_idr_w128</th></tr><tr><td>still</td><td>3.4 [3.1, 3.8]</td><td>5.3 [4.7, 6.0]</td><td>4.0 [3.2, 4.8]</td><td>5.5 [4.2, 6.9]</td><td>12.5 [11.7, 13.3], crash 1%</td><td>18.5 [17.1, 19.8]</td></tr><tr><td>line_0.25</td><td>4.2 [3.8, 4.7]</td><td>6.7 [5.9, 7.5]</td><td>4.4 [3.5, 5.2]</td><td>5.5 [4.2, 7.0]</td><td>11.8 [11.2, 12.6], crash 1%</td><td>18.4 [17.2, 19.6], crash 0%</td></tr><tr><td>line_0.5</td><td>3.5 [3.1, 3.9]</td><td>5.1 [4.5, 5.8]</td><td>4.3 [3.6, 5.0]</td><td>6.1 [4.7, 8.0]</td><td>12.4 [11.7, 13.0], crash 2%</td><td>18.6 [17.3, 19.8], crash 0%</td></tr><tr><td>line_1.0</td><td>11.9 [11.1, 12.8]</td><td>17.2 [16.4, 17.9]</td><td>11.3 [8.9, 14.2], crash 1%</td><td>15.8 [12.6, 19.2]</td><td>16.7 [15.3, 17.9], crash 4%</td><td>21.5 [20.7, 22.4], crash 2%</td></tr><tr><td>circle_0.5</td><td>5.5 [5.1, 5.9]</td><td>7.6 [7.2, 8.2]</td><td>4.9 [4.2, 5.6]</td><td>7.2 [5.8, 8.9]</td><td>12.5 [11.9, 13.0], crash 1%</td><td>18.6 [17.8, 19.4]</td></tr><tr><td>circle_1.0</td><td>27.1 [24.6, 29.8], crash 1%</td><td>40.9 [36.4, 45.4]</td><td>19.0 [17.4, 21.0], crash 0%</td><td>35.2 [29.7, 40.8]</td><td>24.5 [21.8, 27.4], crash 4%</td><td>26.3 [24.8, 28.1], crash 2%</td></tr><tr><td>vertical_0.3</td><td>3.5 [3.1, 3.9]</td><td>5.4 [4.8, 6.1]</td><td>4.1 [3.3, 4.8]</td><td>5.6 [4.3, 7.1]</td><td>12.3 [11.6, 13.1], crash 1%</td><td>18.5 [17.4, 19.7], crash 0%</td></tr><tr><td>random_0.5</td><td>5.6 [5.3, 5.9]</td><td>8.7 [8.2, 9.3]</td><td>5.7 [5.0, 6.2]</td><td>9.0 [7.8, 10.6]</td><td>13.1 [12.4, 13.7], crash 1%</td><td>19.1 [18.0, 20.3]</td></tr><tr><td>random_1.0</td><td>11.4 [10.7, 12.0]</td><td>18.3 [17.5, 19.0]</td><td>11.1 [10.1, 12.1], crash 0%</td><td>17.7 [15.8, 19.7]</td><td>16.0 [15.4, 16.6], crash 3%</td><td>22.3 [21.2, 23.8], crash 5%</td></tr></table>
+<h4>lag6</h4>
+<table class='res'><tr><th>motion</th><th>w9_lag4</th><th>w9_lag8</th><th>w9_follow_lag4</th><th>w9_follow_lag8</th><th>w4_rate_idr_nofix</th><th>w4_rate_idr_w128</th></tr><tr><td>still</td><td>8.8 [7.8, 9.7], crash 2%</td><td>3.2 [2.7, 3.7]</td><td>8.5 [7.6, 9.4], crash 0%</td><td>7.3 [6.1, 8.7]</td><td>40.2 [34.5, 45.6], crash 72%</td><td>59.1 [54.4, 63.8], crash 77%</td></tr><tr><td>line_0.25</td><td>8.6 [7.7, 9.4], crash 1%</td><td>3.4 [2.9, 3.8]</td><td>8.5 [7.7, 9.3], crash 0%</td><td>7.3 [6.1, 8.6]</td><td>40.3 [38.6, 42.0], crash 76%</td><td>60.6 [57.6, 62.8], crash 81%</td></tr><tr><td>line_0.5</td><td>9.0 [8.2, 9.8], crash 2%</td><td>5.1 [4.7, 5.5]</td><td>8.6 [7.8, 9.5], crash 1%</td><td>7.5 [6.5, 8.7]</td><td>42.2 [34.7, 51.0], crash 69%</td><td>57.8 [54.3, 60.9], crash 84%</td></tr><tr><td>line_1.0</td><td>16.7 [15.6, 17.9], crash 7%</td><td>20.3 [19.1, 21.6], crash 0%</td><td>13.2 [11.8, 14.7], crash 1%</td><td>15.3 [13.6, 17.1], crash 0%</td><td>52.8 [41.0, 66.9], crash 79%</td><td>62.1 [57.3, 66.8], crash 84%</td></tr><tr><td>circle_0.5</td><td>10.4 [9.5, 11.2], crash 1%</td><td>7.4 [7.1, 7.8]</td><td>9.0 [8.2, 9.9], crash 1%</td><td>8.1 [7.1, 9.3]</td><td>42.7 [36.6, 49.7], crash 69%</td><td>61.4 [55.4, 67.6], crash 78%</td></tr><tr><td>circle_1.0</td><td>32.9 [31.1, 34.5], crash 10%</td><td>45.5 [39.9, 50.7], crash 1%</td><td>22.8 [20.8, 24.9], crash 3%</td><td>35.7 [29.1, 42.6], crash 1%</td><td>54.8 [52.4, 57.2], crash 83%</td><td>70.3 [61.7, 78.3], crash 96%</td></tr><tr><td>vertical_0.3</td><td>8.7 [7.7, 9.7], crash 1%</td><td>3.3 [2.9, 3.7]</td><td>8.4 [7.7, 9.2], crash 0%</td><td>7.4 [6.3, 8.7]</td><td>44.2 [36.9, 51.5], crash 80%</td><td>55.8 [54.0, 58.1], crash 90%</td></tr><tr><td>random_0.5</td><td>11.1 [10.1, 12.0], crash 2%</td><td>8.8 [8.3, 9.3]</td><td>9.9 [9.1, 10.8], crash 0%</td><td>10.4 [9.3, 11.5]</td><td>40.5 [37.6, 43.3], crash 77%</td><td>61.7 [57.9, 65.5], crash 84%</td></tr><tr><td>random_1.0</td><td>16.7 [15.6, 17.8], crash 6%</td><td>20.2 [19.1, 21.3]</td><td>14.4 [13.3, 15.6], crash 2%</td><td>19.5 [18.1, 21.0]</td><td>41.7 [34.4, 46.2], crash 86%</td><td>64.4 [58.3, 70.7], crash 91%</td></tr></table>
+<h4>lag8</h4>
+<table class='res'><tr><th>motion</th><th>w9_lag4</th><th>w9_lag8</th><th>w9_follow_lag4</th><th>w9_follow_lag8</th><th>w4_rate_idr_nofix</th><th>w4_rate_idr_w128</th></tr><tr><td>still</td><td>35.9 [30.6, 42.5], crash 42%</td><td>7.1 [6.5, 7.7], crash 0%</td><td>23.5 [22.3, 24.7], crash 12%</td><td>10.4 [9.5, 11.4]</td><td>–, crash 100%</td><td>79.0 [79.0, 79.0], crash 100%</td></tr><tr><td>line_0.25</td><td>34.9 [30.9, 40.1], crash 39%</td><td>7.3 [6.7, 8.0]</td><td>23.8 [22.5, 25.0], crash 12%</td><td>10.3 [9.3, 11.4]</td><td>–, crash 100%</td><td>–, crash 100%</td></tr><tr><td>line_0.5</td><td>33.0 [29.9, 36.4], crash 45%</td><td>8.7 [7.9, 9.4]</td><td>23.5 [22.1, 24.9], crash 12%</td><td>10.8 [9.7, 12.1]</td><td>–, crash 100%</td><td>–, crash 100%</td></tr><tr><td>line_1.0</td><td>41.0 [37.3, 45.8], crash 54%</td><td>23.5 [22.3, 24.8], crash 2%</td><td>28.3 [26.0, 30.8], crash 21%</td><td>18.2 [16.8, 19.6], crash 1%</td><td>–, crash 100%</td><td>–, crash 100%</td></tr><tr><td>circle_0.5</td><td>36.9 [32.2, 42.3], crash 43%</td><td>11.1 [10.3, 11.9]</td><td>24.0 [22.7, 25.3], crash 12%</td><td>11.2 [10.4, 12.1]</td><td>–, crash 100%</td><td>–, crash 100%</td></tr><tr><td>circle_1.0</td><td>58.3 [54.3, 62.7], crash 74%</td><td>49.5 [44.6, 54.3], crash 9%</td><td>38.7 [37.3, 40.5], crash 37%</td><td>36.6 [30.5, 43.5], crash 1%</td><td>–, crash 100%</td><td>84.8 [84.8, 84.8], crash 100%</td></tr><tr><td>vertical_0.3</td><td>32.1 [29.3, 34.9], crash 47%</td><td>7.3 [6.6, 8.1]</td><td>24.3 [22.9, 25.8], crash 12%</td><td>10.6 [9.6, 11.7]</td><td>–, crash 100%</td><td>–, crash 100%</td></tr><tr><td>random_0.5</td><td>35.5 [32.9, 38.4], crash 49%</td><td>12.6 [11.9, 13.3]</td><td>25.0 [23.8, 26.0], crash 17%</td><td>13.5 [12.4, 14.6]</td><td>–, crash 100%</td><td>–, crash 100%</td></tr><tr><td>random_1.0</td><td>39.5 [36.5, 42.9], crash 65%</td><td>24.3 [23.0, 25.4], crash 2%</td><td>30.3 [28.4, 32.1], crash 33%</td><td>22.4 [20.7, 23.9]</td><td>–, crash 100%</td><td>–, crash 100%</td></tr></table>
+<h3>Real-delay stress test (hover under measured delays + troubles)</h3>
+<table class='res'><tr><th>condition</th><th>w9_lag4</th><th>w9_lag8</th><th>w9_follow_lag4</th><th>w9_follow_lag8</th><th>w4_rate_idr_nofix</th><th>w4_rate_idr_w128</th></tr><tr><td>none 0.0</td><td>1.2 [1.1, 1.3]</td><td>1.3 [1.0, 1.5]</td><td>2.1 [1.7, 2.6]</td><td>3.4 [2.6, 4.4]</td><td>1.1 [0.9, 1.2]</td><td>1.3 [1.0, 1.7]</td></tr><tr><td>real 3.0</td><td>1.2 [1.1, 1.5]</td><td>1.6 [1.3, 2.0]</td><td>3.0 [2.3, 3.6]</td><td>4.4 [3.4, 5.6]</td><td>7.2 [6.1, 8.2]</td><td>11.0 [9.5, 13.2]</td></tr><tr><td>real 4.0</td><td>2.0 [1.3, 3.1]</td><td>2.0 [1.6, 2.4]</td><td>3.6 [2.9, 4.4]</td><td>5.9 [4.6, 7.2]</td><td>14.5 [13.8, 15.3], crash 2%</td><td>20.1 [19.0, 21.4]</td></tr><tr><td>real 5.0</td><td>3.6 [2.9, 4.5]</td><td>2.4 [1.9, 2.9]</td><td>5.1 [4.3, 6.0]</td><td>6.6 [5.3, 7.9]</td><td>35.3 [28.1, 42.4], crash 33%</td><td>45.9 [43.2, 49.2], crash 18%</td></tr><tr><td>real 6.0</td><td>9.3 [8.1, 10.4], crash 1%</td><td>3.3 [2.8, 3.9]</td><td>9.0 [8.0, 10.1], crash 1%</td><td>7.7 [6.3, 9.3]</td><td>52.2 [45.8, 59.6], crash 74%</td><td>67.7 [61.0, 73.7], crash 81%</td></tr><tr><td>real 8.0</td><td>46.2 [39.7, 52.7], crash 43%</td><td>7.6 [6.9, 8.4]</td><td>26.5 [23.5, 30.5], crash 13%</td><td>10.7 [9.6, 12.2]</td><td>69.8 [65.9, 76.0], crash 100%</td><td>74.6 [71.2, 78.0], crash 100%</td></tr><tr><td>real_combined 3.0</td><td>69.8 [69.2, 70.4], crash 100%</td><td>70.8 [70.6, 71.1], crash 100%</td><td>70.1 [69.7, 70.7], crash 100%</td><td>70.7 [70.2, 71.2], crash 100%</td><td>70.0 [69.1, 70.9], crash 100%</td><td>70.9 [70.4, 71.6], crash 100%</td></tr><tr><td>real_gust 8.0</td><td>1.9 [1.3, 2.9]</td><td>2.0 [1.7, 2.4]</td><td>3.7 [2.9, 4.4]</td><td>5.9 [4.4, 7.5]</td><td>15.7 [13.9, 18.0], crash 8%</td><td>20.7 [18.6, 22.7], crash 2%</td></tr><tr><td>real_mass 1.2</td><td>5.2 [4.5, 5.8], crash 1%</td><td>12.4 [7.1, 20.2], crash 0%</td><td>7.8 [6.7, 8.9], crash 1%</td><td>16.8 [13.5, 20.8], crash 0%</td><td>29.0 [23.4, 36.3], crash 31%</td><td>39.6 [37.5, 41.2], crash 44%</td></tr><tr><td>real_motor 0.85</td><td>4.5 [3.9, 5.1]</td><td>8.0 [5.3, 11.3]</td><td>6.8 [5.8, 7.7], crash 0%</td><td>14.4 [11.2, 18.4]</td><td>27.4 [19.4, 38.7], crash 22%</td><td>36.6 [34.1, 39.1], crash 29%</td></tr><tr><td>real_wind 2.0</td><td>3.4 [3.1, 3.8]</td><td>5.4 [4.7, 6.0]</td><td>4.0 [3.2, 4.8]</td><td>5.6 [4.5, 7.0]</td><td>13.0 [11.9, 14.0], crash 1%</td><td>19.4 [17.9, 20.8], crash 0%</td></tr><tr><td>real_wind 4.0</td><td>18.4 [14.6, 23.3]</td><td>23.3 [20.4, 26.4]</td><td>13.1 [9.5, 17.5]</td><td>18.4 [9.6, 29.6]</td><td>15.9 [14.7, 16.8]</td><td>20.7 [19.2, 22.3]</td></tr></table>
+<h3>Regression check: nominal hover (task_eval, all start sets)</h3>
+<table class='res'><tr><th>arm</th><th>success %</th><th>median error cm</th></tr><tr><td>w9_lag4</td><td>100.0 [100.0, 100.0]</td><td>1.2 [1.1, 1.3]</td></tr><tr><td>w9_lag8</td><td>100.0 [100.0, 100.0]</td><td>1.2 [1.0, 1.5]</td></tr><tr><td>w9_follow_lag4</td><td>99.8 [99.5, 100.0]</td><td>2.1 [1.7, 2.5]</td></tr><tr><td>w9_follow_lag8</td><td>99.7 [99.1, 100.0]</td><td>3.4 [2.6, 4.3]</td></tr><tr><td>w4_rate_idr_nofix</td><td>100.0 [100.0, 100.0]</td><td>1.1 [0.9, 1.2]</td></tr><tr><td>w4_rate_idr_w128</td><td>100.0 [100.0, 100.0]</td><td>1.3 [1.1, 1.7]</td></tr></table>
+<h3>Regression check: Nov 22 stress set (no extra delay unless named)</h3>
+<table class='res'><tr><th>condition</th><th>w9_lag4</th><th>w9_lag8</th><th>w9_follow_lag4</th><th>w9_follow_lag8</th><th>w4_rate_idr_nofix</th><th>w4_rate_idr_w128</th></tr><tr><td>combined 2.0</td><td>4.3 [3.8, 4.8]</td><td>8.9 [7.5, 10.3]</td><td>7.2 [5.7, 8.8]</td><td>14.5 [12.7, 16.3]</td><td>4.1 [3.5, 4.7]</td><td>4.9 [4.1, 5.6]</td></tr><tr><td>combined 3.0</td><td>65.3 [64.5, 66.0]</td><td>67.9 [67.5, 68.3]</td><td>66.0 [65.3, 66.6]</td><td>68.0 [67.4, 68.6]</td><td>66.3 [64.7, 68.0]</td><td>66.3 [65.0, 67.6]</td></tr><tr><td>combined_rate 3.0</td><td>68.1 [67.4, 68.8]</td><td>69.5 [69.2, 69.8]</td><td>67.9 [67.4, 68.5]</td><td>69.4 [68.9, 70.0]</td><td>68.2 [66.9, 69.5]</td><td>69.1 [68.3, 69.9]</td></tr><tr><td>delay 3.0</td><td>1.3 [1.2, 1.5]</td><td>1.6 [1.3, 1.8]</td><td>2.9 [2.4, 3.4]</td><td>4.5 [3.5, 5.6]</td><td>6.2 [5.6, 6.7]</td><td>9.6 [7.3, 11.9]</td></tr><tr><td>delay 4.0</td><td>1.7 [1.3, 2.4]</td><td>2.2 [1.8, 2.6]</td><td>3.9 [3.4, 4.5]</td><td>6.4 [5.4, 7.6]</td><td>12.5 [12.0, 13.0]</td><td>18.0 [15.6, 20.7]</td></tr><tr><td>gust 8.0</td><td>1.2 [1.1, 1.3]</td><td>1.3 [1.0, 1.6]</td><td>2.1 [1.7, 2.5]</td><td>3.3 [2.5, 4.2]</td><td>1.1 [0.9, 1.2]</td><td>1.3 [1.1, 1.5]</td></tr><tr><td>gust 10.0</td><td>1.2 [1.1, 1.3]</td><td>1.3 [1.1, 1.6]</td><td>7.0 [1.8, 16.9]</td><td>3.4 [2.6, 4.2]</td><td>1.1 [0.9, 1.2]</td><td>1.5 [1.2, 1.9]</td></tr><tr><td>gust 12.0</td><td>60.5 [33.8, 88.6]</td><td>48.9 [29.8, 65.7]</td><td>47.4 [26.6, 67.7]</td><td>53.8 [33.4, 73.0]</td><td>75.0 [69.6, 80.1]</td><td>47.7 [15.2, 80.1]</td></tr><tr><td>loop 0.3</td><td>1.0 [0.9, 1.1]</td><td>1.1 [0.9, 1.4]</td><td>2.4 [1.8, 3.1]</td><td>3.6 [2.7, 4.5]</td><td>1.4 [1.2, 1.5]</td><td>2.5 [1.6, 3.9]</td></tr><tr><td>loop 3.0</td><td>1.7 [1.4, 2.1]</td><td>2.3 [1.6, 3.4]</td><td>4.6 [2.9, 6.5]</td><td>6.9 [5.7, 8.2]</td><td>1.9 [1.4, 2.4]</td><td>2.5 [2.0, 3.1]</td></tr><tr><td>mass 1.2</td><td>1.5 [1.4, 1.7]</td><td>3.8 [3.0, 4.6]</td><td>3.7 [2.7, 4.8]</td><td>8.4 [7.0, 9.8]</td><td>1.3 [1.2, 1.5]</td><td>1.8 [1.7, 1.9]</td></tr><tr><td>mass 1.3</td><td>13.0 [4.9, 25.7]</td><td>37.7 [24.5, 52.4]</td><td>13.6 [10.8, 16.5]</td><td>48.7 [40.3, 57.9]</td><td>16.8 [4.5, 39.8]</td><td>28.7 [12.3, 47.6]</td></tr><tr><td>motor 0.8</td><td>2.1 [1.9, 2.3]</td><td>10.6 [5.7, 19.2]</td><td>5.4 [4.1, 6.9]</td><td>16.1 [13.2, 19.5]</td><td>1.7 [1.5, 1.9]</td><td>2.8 [2.5, 3.3]</td></tr><tr><td>motor 0.85</td><td>1.4 [1.3, 1.5]</td><td>3.0 [2.4, 3.7]</td><td>3.2 [2.4, 4.3]</td><td>7.1 [5.8, 8.3]</td><td>1.2 [1.1, 1.4]</td><td>1.6 [1.6, 1.7]</td></tr><tr><td>motor_lag 0.15</td><td>1.1 [1.0, 1.2]</td><td>1.2 [1.0, 1.4]</td><td>2.3 [1.8, 2.9]</td><td>3.8 [2.7, 4.9]</td><td>16.1 [11.0, 21.2]</td><td>35.1 [28.4, 41.6]</td></tr><tr><td>motor_lag 0.2</td><td>34.4 [30.1, 38.7]</td><td>11.8 [3.3, 22.0]</td><td>20.9 [10.9, 31.4]</td><td>6.5 [3.2, 12.0]</td><td>47.9 [44.6, 52.3]</td><td>53.1 [50.3, 55.6]</td></tr><tr><td>none 0.0</td><td>1.2 [1.1, 1.3]</td><td>1.3 [1.0, 1.5]</td><td>2.1 [1.7, 2.6]</td><td>3.4 [2.6, 4.4]</td><td>1.1 [0.9, 1.2]</td><td>1.3 [1.0, 1.7]</td></tr><tr><td>wind 4.0</td><td>9.0 [7.7, 10.3]</td><td>21.2 [18.7, 23.8]</td><td>8.5 [6.8, 10.4]</td><td>16.6 [8.1, 28.1]</td><td>6.7 [5.8, 7.8]</td><td>4.8 [3.5, 6.1]</td></tr><tr><td>wind 5.0</td><td>24.8 [17.2, 33.2]</td><td>46.3 [37.2, 55.9]</td><td>19.9 [11.9, 30.0]</td><td>28.0 [19.4, 39.8]</td><td>15.1 [11.2, 19.8]</td><td>9.6 [8.2, 10.8]</td></tr><tr><td>wind 6.0</td><td>60.0 [38.4, 85.2]</td><td>81.3 [65.0, 101.4]</td><td>35.5 [23.2, 49.8]</td><td>47.7 [38.3, 60.1]</td><td>29.7 [21.3, 39.5]</td><td>22.1 [15.9, 28.3]</td></tr><tr><td>wind_diag 4.0</td><td>8.7 [6.6, 11.1]</td><td>23.9 [18.6, 31.2]</td><td>8.8 [6.8, 10.9]</td><td>18.0 [8.5, 31.6]</td><td>5.2 [3.8, 6.8]</td><td>6.8 [4.0, 11.0]</td></tr></table>
+<h3>Summary scores (cm, crash = 50 cm; mean over seeds)</h3>
+<p>hover_real: still target under real/real_wind/lag6/lag8. follow_real: moving targets under those. follow_nominal: moving targets, no delay. stress_real: the real-delay stress set.</p>
+<table class='res'><tr><th>arm</th><th>hover_real</th><th>follow_real</th><th>follow_nominal</th><th>stress_real</th></tr><tr><td>w9_lag4</td><td>11.1 [10.0, 12.2]</td><td>16.6 [15.9, 17.4]</td><td>4.8 [4.1, 5.5]</td><td>12.2 [11.5, 12.8]</td></tr><tr><td>w9_lag8</td><td>3.9 [3.6, 4.2]</td><td>14.0 [13.4, 14.6]</td><td>9.6 [9.0, 10.3]</td><td>10.0 [9.3, 10.9]</td></tr><tr><td>w9_follow_lag4</td><td>9.1 [8.5, 9.8]</td><td>13.3 [12.6, 14.0]</td><td>5.1 [4.3, 6.0]</td><td>11.5 [11.0, 12.0]</td></tr><tr><td>w9_follow_lag8</td><td>6.7 [5.7, 7.8]</td><td>13.5 [12.1, 15.0]</td><td>10.7 [9.3, 12.0]</td><td>12.4 [10.9, 14.0]</td></tr><tr><td>w4_rate_idr_nofix</td><td>25.9 [25.0, 26.8]</td><td>27.8 [27.2, 28.4]</td><td>3.0 [2.7, 3.4]</td><td>26.9 [24.6, 29.6]</td></tr><tr><td>w4_rate_idr_w128</td><td>29.8 [28.9, 30.8]</td><td>30.9 [30.4, 31.5]</td><td>2.8 [2.6, 3.1]</td><td>31.2 [30.7, 31.8]</td></tr></table>
+<h3>Comparisons (difference of means A − B, cm; negative = A better)</h3>
+<table class='res'><tr><th>A − B</th><th>hover_real</th><th>follow_real</th><th>follow_nominal</th><th>stress_real</th></tr><tr><td>w9_lag8 − w9_lag4</td><td>-7.2 [-8.4, -6.1] *</td><td>-2.6 [-3.6, -1.7] *</td><td>4.9 [3.9, 5.8] *</td><td>-2.2 [-3.2, -1.1] *</td></tr><tr><td>w9_follow_lag8 − w9_follow_lag4</td><td>-2.5 [-3.7, -1.2] *</td><td>0.3 [-1.4, 1.9]</td><td>5.6 [3.9, 7.1] *</td><td>0.9 [-0.6, 2.6]</td></tr><tr><td>w9_lag4 − w4_rate_idr_nofix</td><td>-14.8 [-16.2, -13.4] *</td><td>-11.1 [-12.1, -10.2] *</td><td>1.7 [1.0, 2.5] *</td><td>-14.7 [-17.4, -12.3] *</td></tr><tr><td>w9_lag8 − w4_rate_idr_nofix</td><td>-22.1 [-23.0, -21.1] *</td><td>-13.8 [-14.6, -13.0] *</td><td>6.6 [5.8, 7.3] *</td><td>-16.9 [-19.7, -14.5] *</td></tr><tr><td>w9_follow_lag4 − w9_lag4</td><td>-2.0 [-3.3, -0.7] *</td><td>-3.4 [-4.4, -2.3] *</td><td>0.3 [-0.7, 1.4]</td><td>-0.7 [-1.5, 0.1]</td></tr><tr><td>w9_follow_lag8 − w9_lag8</td><td>2.8 [1.8, 3.9] *</td><td>-0.5 [-2.0, 1.1]</td><td>1.0 [-0.4, 2.6]</td><td>2.4 [0.7, 4.3] *</td></tr><tr><td>w9_follow_lag4 − w4_rate_idr_nofix</td><td>-16.8 [-17.9, -15.7] *</td><td>-14.5 [-15.5, -13.6] *</td><td>2.0 [1.2, 3.0] *</td><td>-15.4 [-18.0, -13.0] *</td></tr><tr><td>w9_follow_lag8 − w4_rate_idr_nofix</td><td>-19.2 [-20.6, -17.8] *</td><td>-14.3 [-15.8, -12.7] *</td><td>7.6 [6.2, 9.1] *</td><td>-14.5 [-17.6, -11.6] *</td></tr></table>
+<p>* = the 95 % interval excludes 0.</p>
+<h3>Seed ranking for the lab (lower = better)</h3>
+<p class='li'>• w9_lag4 (hover_real + stress_real): 03 9.3, 10 10.1, 01 10.1, 06 11.0, 02 11.5, 05 11.9, 08 12.3, 00 12.4, 04 12.5, 07 13.4, 09 13.5  → best seed_03, median seed seed_05</p>
+<p class='li'>• w9_lag8 (hover_real + stress_real): 09 6.0, 10 6.1, 02 6.1, 05 6.7, 07 6.7, 04 6.7, 03 6.9, 00 7.0, 08 7.1, 01 7.3, 06 9.2  → best seed_09, median seed seed_04</p>
+<p class='li'>• w9_follow_lag4 (hover_real + stress_real + follow_real): 04 9.6, 02 10.3, 10 10.4, 00 10.7, 06 10.9, 08 11.4, 05 11.7, 09 11.9, 07 12.1, 01 12.4, 03 12.7  → best seed_04, median seed seed_08</p>
+<p class='li'>• w9_follow_lag8 (hover_real + stress_real + follow_real): 09 8.0, 03 8.7, 04 9.2, 07 9.2, 10 9.5, 05 10.7, 01 10.9, 08 11.6, 02 13.0, 06 14.2, 00 14.5  → best seed_09, median seed seed_05</p>
+<p class='li'>• w4_rate_idr_nofix (hover_real + stress_real): 04 24.4, 03 24.7, 00 25.7, 01 27.9, 02 29.3  → best seed_04, median seed seed_00</p>
+<p class='li'>• w4_rate_idr_w128 (hover_real + stress_real): 04 29.6, 02 30.0, 03 30.3, 01 30.6, 00 32.0  → best seed_04, median seed seed_03</p></body></html>

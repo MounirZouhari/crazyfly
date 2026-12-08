@@ -1,0 +1,17 @@
+<h2>7. What to fly in the lab</h2>
+<div class="box"><b>Before each session:</b> charger plugged in (decisions are 2–3× slower on battery), laptop on "full speed",
+battery charged, rigid body front along +X. Same hover thrust as on Dec 7 (62 %); raise it 2–4 if it sits low.</div>
+<table>
+<tr><th>#</th><th>Flight page settings</th><th>What to look for</th></tr>
+<tr><td>1</td><td><b>Delay 4</b>, small planner, 1.3 m, 8 s hover</td><td>Hover should be steady: no 1-second up-down bobbing; error a few cm
+(height offset from thrust aside). Compare with the Dec 7 log in the history panel.</td></tr>
+<tr><td>2</td><td><b>Delay 8</b>, same settings</td><td>Same check. If delay 4 still bobs and delay 8 does not, the real delay is longer
+than measured: use delay 8. Otherwise keep delay 4 (better with a sagging battery).</td></tr>
+<tr><td>3</td><td><b>Follow</b> model, follow ON, object 90 held still, 0.5 m above, speed cap 0.3 m/s</td><td>First a still object: the drone
+should fly to above it and stay.</td></tr>
+<tr><td>4</td><td>Follow, carry object 90 slowly (walking pace ≤ 0.3 m/s), cap 0.3</td><td>Drone follows inside the 1 m circle.</td></tr>
+<tr><td>5</td><td>Follow, cap 0.5 m/s, move a bit faster</td><td>Expected ~5 cm lag. Do not go past 0.5 m/s before this works.</td></tr>
+</table>
+<p>Run each one in the simulator first from the flight page ("Simulate"); with "Follow an object" on, the simulator moves a fake
+object 90 (circle, back-and-forth or random). Models: <code>outputs/flight_pack/models/delay4_w256_seed03</code>,
+<code>delay8_w256_seed09</code>, <code>follow4_w256_seed04</code>.</p>

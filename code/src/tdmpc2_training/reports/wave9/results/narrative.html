@@ -1,0 +1,82 @@
+<p>11 seeds per new recipe (44 trained models, 284 Narval jobs, none failed), 5 seeds for the flown recipe. Every number is a mean over
+seeds; the full tables with intervals are in the appendix. "Error" is the median distance to the target over the last 7 s
+of each flight, in the simulator.</p>
+
+<h3>6.1 Hovering under the real delay: fixed</h3>
+<img src="fig/r1_delay_curve.png">
+<div class="cap">Figure 6. Hover error against the command delay in the test (50 fixed starts per seed; motor lag 50–80 ms).
+Thin bars: 95 % interval over seeds. In the orange band (the real drone) every new model stays at 1–6 cm.</div>
+<table>
+<tr><th>Hover, still target</th><th>no delay</th><th>3 steps (real estimate)</th><th>4 steps</th><th>6 steps</th><th>8 steps</th></tr>
+<tr><td>model flown on Dec 7</td><td>1.0 cm</td><td>6.4 cm</td><td>12.7 cm</td><td>40 cm, 72 % crash</td><td>100 % crash</td></tr>
+<tr><td>new: delay 0–4</td><td>1.1 cm</td><td><b>1.2 cm</b></td><td><b>1.9 cm</b></td><td>8.8 cm, 2 % crash</td><td>36 cm, 42 % crash</td></tr>
+<tr><td>new: delay 0–8</td><td>1.3 cm</td><td><b>1.6 cm</b></td><td><b>2.0 cm</b></td><td><b>3.2 cm</b></td><td><b>7.1 cm, no crash</b></td></tr>
+<tr><td>new: follow, delay 0–4</td><td>2.0 cm</td><td>2.9 cm</td><td>3.5 cm</td><td>8.5 cm</td><td>24 cm, 12 % crash</td></tr>
+</table>
+<div class="box good"><b>Main result.</b> At the real drone's delay the retrained models hover 4–7× closer to the target than
+the model that flew (1.2–2.0 cm instead of 6.4–12.7 cm), and all differences against the flown recipe are significant
+(the 95 % interval of the difference excludes zero). Without any delay they are as precise as before (1.1–1.3 cm vs 1.0 cm).
+Under the real delay plus 2 m/s wind they stay at 3–5 cm (flown: 12.5 cm); with an 8 m/s gust 2 cm (flown: 16 cm, 8 % crash).</div>
+
+<h3>6.2 Delay 4 or delay 8? Not the same: a trade-off</h3>
+<ul>
+<li><b>At the real delay they hover equally well</b> (1.2 vs 1.6 cm at 3 steps; 1.9 vs 2.0 cm at 4).</li>
+<li><b>Delay 8 has a much larger safety margin</b>: at 6 steps 3.2 vs 8.8 cm, at 8 steps 7 cm with no crash vs 36 cm with 42 %
+crashes. If the real delay is ever longer than measured (weak radio link, Wi-Fi spikes, laptop slower on battery), delay 8 still flies.
+Its commands are also smoother (thrust change per step 7 vs 10 points in the simulated flights).</li>
+<li><b>Delay 8 is slower to chase fast targets</b>: following a 1 m/s target it lags 17–41 cm vs 10–24 cm for delay 4 (significant).
+Having learned that its commands may arrive 160 ms late, it moves more cautiously.</li>
+<li><b>Delay 8 pays for its margin when there is no delay</b> (section 6.4): in strong steady wind, with heavy loads and with
+weak motors it is clearly worse than delay 4. At the real delay with weaker motors (battery sag) delay 4 is also a little better
+(4.5 vs 6.2 cm; flown model 27 cm).</li>
+</ul>
+<p>So: <b>hover with delay 0–4 first</b>: as precise at the measured delay, better with battery sag, extra weight and wind,
+and still fine up to 5–6 steps of delay (3.6 cm at 5, 9 cm at 6). <b>Keep delay 0–8 as the backup</b> if delay 4 still bobs on
+the real drone, which would mean the real delay is longer than measured. <b>For following, the follow model (delay 0–4).</b></p>
+
+<h3>6.3 Following a moving target</h3>
+<img src="fig/r2_follow.png">
+<div class="cap">Figure 7. Distance to a moving target at the real-estimate delay (3 steps), per target motion. Mean over seeds, 95 % interval.</div>
+<ul>
+<li><b>Slow targets (≤ 0.5 m/s): all new models follow within 2–8 cm</b>, better than the flown model (6–7 cm), because they no
+longer wobble. The follow model stays 3–5 cm from a target moving at 0.5 m/s.</li>
+<li><b>Practising with moving targets helps</b>: the follow model (delay 0–4) is 3.4 cm closer than the hover model with the same
+delay range, averaged over moving targets and delayed conditions (significant), and much better on the fastest circle (19 vs 24–27 cm).
+The price: a little hover precision (2.9 vs 1.2 cm still, at 3 steps).</li>
+<li><b>Fast targets (1 m/s) remain hard for every model</b>: 10–19 cm at best, and the flown model is about as good there as the follow
+model. With 60–80 ms of delay, a 1 m/s target moves 6–8 cm before any command takes effect. <b>Use a speed cap of 0.5 m/s</b> in the lab.</li>
+<li>Training with 0–8 steps <i>and</i> moving targets (follow, delay 0–8) did not beat follow, delay 0–4 on following, and is the most
+sluggish at 1 m/s; it is not recommended.</li>
+</ul>
+
+<h3>6.4 What got worse: the price of delay training</h3>
+<p><b>Plain hover without delay is unchanged</b> (task_eval, 580 flights per seed from many starts): success 100 % for
+delay 0–4 and delay 0–8 (flown recipe 100 %), median error 1.2 and 1.2 cm (flown 1.1 cm). The follow models are slightly less
+precise when hovering (2.1 and 3.4 cm, 99.7–99.8 % success).</p>
+<p><b>The price of delay training appears in the Nov 22 stress set, which has no delay:</b></p>
+<table>
+<tr><th>No delay</th><th>flown recipe</th><th>delay 0–4</th><th>delay 0–8</th><th>follow 0–4</th></tr>
+<tr><td>steady wind 4 m/s</td><td>6.7 cm</td><td>9.0 cm</td><td>21.2 cm</td><td>8.5 cm</td></tr>
+<tr><td>steady wind 5 m/s</td><td>15.1 cm</td><td>24.8 cm</td><td>46.3 cm</td><td>19.9 cm</td></tr>
+<tr><td>30 % extra mass</td><td>16.8 cm</td><td>13.0 cm</td><td>37.7 cm</td><td>13.6 cm</td></tr>
+<tr><td>motors at 80 %</td><td>1.7 cm</td><td>2.1 cm</td><td>10.6 cm</td><td>5.4 cm</td></tr>
+<tr><td>gust 8–10 m/s</td><td>1.1 cm</td><td>1.2 cm</td><td>1.3 cm</td><td>2.1–7.0 cm</td></tr>
+<tr><td>motor lag 200 ms</td><td>(not in this table)</td><td>34 cm</td><td>12 cm</td><td>–</td></tr>
+</table>
+<p>A model that must expect commands up to 160 ms late cannot push as hard against a strong steady force; Nov 23's wave 8 saw
+the same with delays 0–3. In the lab (indoors, no wind, a 30 % heavier drone is unlikely) this matters less than the delay, but
+weak motors (low battery) do matter: one more reason to hover with delay 0–4 first.</p>
+<p>One condition crashed every model, old and new: everything at once (delay 4, slow motors, inner loop at 0.6× strength, 3 m/s wind,
+15 % extra mass, 15 % weaker motors). Its inner-loop strength is below anything trained (0.7–1.4×); it is a limit, not a regression.</p>
+
+<h3>6.5 The new models through the real flight script (simulator)</h3>
+<table>
+<tr><th>Simulated flight, delay 3 steps, motor 50 ms</th><th>Result</th></tr>
+<tr><td>Delay 0–4 (seed 3), hover 8 s at 1.3 m</td><td>2.0 cm off, height 1.29 m, max tilt 5°: PASS</td></tr>
+<tr><td>Delay 0–8 (seed 9), hover 8 s at 1.3 m</td><td>1.6 cm off, height 1.31 m, max tilt 8°: PASS</td></tr>
+<tr><td>Flown model (seed 4), same flight</td><td>11.6 cm off, height 1.20 m, max tilt 27°: FAIL (as on the real drone)</td></tr>
+<tr><td>Follow (seed 4), object circling at 0.5 m/s</td><td>2.5 cm behind the target (median), 4.8 cm 90th percentile</td></tr>
+<tr><td>Follow (seed 4), object back and forth at 0.8 m/s</td><td>5.3 cm (median), 19.9 cm 90th percentile (at the turns)</td></tr>
+<tr><td>Flown model, object circling at 0.5 m/s</td><td>12.3 cm (median)</td></tr>
+</table>
+<p>Decisions take 12–13 ms on the laptop when it is plugged in (limit 20 ms), the same as the flown model: same network size.</p>

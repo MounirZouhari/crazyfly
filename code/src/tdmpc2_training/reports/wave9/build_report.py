@@ -80,6 +80,12 @@ moves (still, slow or fast, up to 1 m/s). Each version was trained 11 times (11 
 the same fixed conditions, and compared with statistics. The flight script and the flight page can now follow
 OptiTrack object 90.
 </div>
+<div class="box good">
+<b>Result.</b> At the real drone's delay the retrained models hover 1.2–2.0 cm from the target instead of 6.4–12.7 cm, and
+follow a target moving at 0.5 m/s within 3–5 cm, with no loss in plain hovering. Delay 0–4 and 0–8 are <i>not</i> the same:
+0–8 survives much longer delays but is slower with fast targets and weaker in strong wind. <b>For the lab: hover with
+"Delay 4" (backup "Delay 8"), follow object 90 with "Follow" at up to 0.5 m/s.</b> All three are in the flight page.
+</div>
 
 <h2>1. Why the drone wobbled</h2>
 <p><b>What "delay" means here.</b> Every 20 ms (one <i>step</i>) the laptop reads the drone's position from OptiTrack,
@@ -230,10 +236,13 @@ The laptop is now kept awake while jobs run (do not close the lid).</li>
 
 
 def main():
-    results = ("<h2 class='pb'>6. Results</h2>" + md_tables_to_html(RESULTS.read_text())) if RESULTS.exists() else \
-        "<h2 class='pb'>6. Results</h2><div class='box warn'>Training is still running on Narval; results will be added here.</div>"
+    narrative = HERE / "results" / "narrative.html"
+    results = "<h2 class='pb'>6. Results</h2>" + (narrative.read_text() if narrative.exists() else "")
+    appendix = ("<h2 class='pb'>Appendix: every number</h2><p>Output of <code>analyse_b9.py</code>, all seeds. "
+                "Brackets: 95 % bootstrap interval over seeds.</p>" + md_tables_to_html(RESULTS.read_text())) \
+        if RESULTS.exists() else ""
     lab = LAB.read_text() if LAB.exists() else "<h2>7. What to fly in the lab</h2><p>After the results.</p>"
-    doc = f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Wave 9 report</title><style>{CSS}</style></head><body>{BODY}{results}{lab}{TAIL}</body></html>"
+    doc = f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Wave 9 report</title><style>{CSS}</style></head><body>{BODY}{results}{lab}{TAIL}{appendix}</body></html>"
     (HERE / "WAVE9_REPORT.html").write_text(doc)
     pdf = HERE / "WAVE9_REPORT.pdf"
     subprocess.run(["/snap/bin/brave", "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
