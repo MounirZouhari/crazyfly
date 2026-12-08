@@ -547,6 +547,7 @@ def main():
         # moved at most --follow-speed; its velocity goes to the model as in training (relative velocity).
         goal = np.array([hover[0], hover[1], a.hold_height])   # the point the model flies to (floor frame)
         goal_vel = np.zeros(3)
+        goal_acc = np.zeros(3)                                 # for models trained with target_acc_obs
         follow_start, return_start, lost_warned = None, None, False
         rest_attitude = R.from_quat(q)   # take-off holds this attitude (the table may tilt ~2 deg)
         agree = np.zeros((3, 3))   # per axis: sum gyro*mocap, sum gyro^2, sum mocap^2 (steps with rotation)
@@ -614,11 +615,14 @@ def main():
                 if np.linalg.norm(step_vec) > max_step:
                     step_vec *= max_step / np.linalg.norm(step_vec)
                 goal = goal + step_vec
-                goal_vel = 0.7 * goal_vel + 0.3 * step_vec / DT   # smooth, like the training paths
+                new_vel = 0.7 * goal_vel + 0.3 * step_vec / DT   # smooth, like the training paths
+                goal_acc = 0.7 * goal_acc + 0.3 * (new_vel - goal_vel) / DT
+                goal_vel = new_vel
                 target_z = goal[2]
             else:
                 goal = np.array([hover[0], hover[1], target_z])
                 goal_vel = np.zeros(3)
+                goal_acc = np.zeros(3)
             shift = MODEL_TARGET - goal
             err = float(np.linalg.norm(pos - goal))
 
@@ -680,6 +684,7 @@ def main():
                 args = {"roll": float(rates[0]), "pitch": float(rates[1]), "yawrate": 0.0}
                 decide_ms = 0.0
             else:
+                controller.target_acc = goal_acc
                 state = DroneState(pos + shift, vel - goal_vel, np.array([q[3], q[0], q[1], q[2]]),
                                    np.radians(gyro_deg))
                 t0 = time.perf_counter()

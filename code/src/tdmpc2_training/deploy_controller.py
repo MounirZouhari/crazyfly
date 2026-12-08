@@ -86,15 +86,17 @@ def rotation_matrix(q):
     ])
 
 
-def build_observation(state, target, previous_command, metric_target, initial_distance):
-    """The simulator's 31-number observation for one drone, without its sensor noise."""
+def build_observation(state, target, previous_command, metric_target, initial_distance, target_acc=None):
+    """The simulator's 31-number observation for one drone, without its sensor noise.
+    target_acc (world frame, m/s^2): runs trained with target_acc_obs read it in body axes at 24:27."""
     rot = rotation_matrix(state.quaternion)
     scale = 1.0 if metric_target else initial_distance
     offset = (np.asarray(target, dtype=np.float64) - state.position) / (scale + 1e-9)
     return np.concatenate([
         state.position, state.velocity, state.angular_velocity, rot.reshape(-1),
         rot.T @ offset, rot.T @ state.velocity,
-        np.zeros(3),                        # offset to itself (the multi-drone feature)
+        # offset to itself (the multi-drone feature, 0), or the moving target's acceleration
+        np.zeros(3) if target_acc is None else rot.T @ np.asarray(target_acc, dtype=np.float64),
         np.asarray(previous_command, dtype=np.float64),
     ]).astype(np.float32)
 
@@ -119,6 +121,7 @@ class TDMPC2Controller:
             raise NotImplementedError(f"obs_command '{self.options.obs_command}' is simulator-only")
         self.metric_target = bool(cfg.env.get("metric_target", False))
         self.target = np.asarray(target, dtype=np.float64)
+        self.target_acc = np.zeros(3)   # moving target's acceleration (world), for target_acc_obs runs
         self.key = jax.random.PRNGKey(seed)
         self.latencies_ms = []
         self.reset(start_position=(0.0, 0.0, 0.2))
@@ -135,7 +138,8 @@ class TDMPC2Controller:
     def frame(self, state):
         """The newest 31 numbers of the observation for this state (does not change the memory)."""
         previous = self.sent[1] if self.options.obs_command == "latest" else self.sent[0]
-        return build_observation(state, self.target, previous, self.metric_target, self.initial_distance)
+        acc = self.target_acc if getattr(self.options, "target_acc_obs", False) else None
+        return build_observation(state, self.target, previous, self.metric_target, self.initial_distance, acc)
 
     def observation(self, state):
         """The full observation the agent would get for this state (memory included)."""

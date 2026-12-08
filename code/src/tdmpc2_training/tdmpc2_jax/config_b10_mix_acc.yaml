@@ -1,0 +1,9 @@
+# Wave 10: config_b10_mix + the target's acceleration (body axes) in the observation slot of the
+# absent other drones (obs[24:27], always 0 for one drone): a feed-forward cue for curves.
+defaults:
+  - config_b10_mix
+  - _self_
+
+env:
+  task:
+    target_acc_obs: true

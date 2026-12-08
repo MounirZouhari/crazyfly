@@ -20,9 +20,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-ARMS = ["w9_lag4", "w9_lag8", "w9_follow_lag4", "w9_follow_lag8"]
+ARMS = ["w9_lag4", "w9_lag8", "w9_follow_lag4", "w9_follow_lag8", "w10_mix", "w10_mix_acc"]
 REFS = ["w4_rate_idr_nofix", "w4_rate_idr_w128"]       # the flown medium recipe, the flown small model
-COMPARE = [("w9_lag8", "w9_lag4"), ("w9_follow_lag8", "w9_follow_lag4"),
+COMPARE = [("w10_mix", "w9_follow_lag4"), ("w10_mix_acc", "w10_mix"), ("w10_mix_acc", "w9_follow_lag4"),
+           ("w9_lag8", "w9_lag4"), ("w9_follow_lag8", "w9_follow_lag4"),
            ("w9_lag4", "w4_rate_idr_nofix"), ("w9_lag8", "w4_rate_idr_nofix"),
            ("w9_follow_lag4", "w9_lag4"), ("w9_follow_lag8", "w9_lag8"),
            ("w9_follow_lag4", "w4_rate_idr_nofix"), ("w9_follow_lag8", "w4_rate_idr_nofix")]

@@ -146,12 +146,21 @@ class TaskOptions:
     target_still_frac: float = 0.3
     target_amp_xy: float = 0.6    # max sum of the two sine amplitudes per horizontal axis (m)
     target_amp_z: float = 0.2     # the same, vertical (m)
+    # Wave 10 (Dec 8, 2026): wave 9's random waves almost never reach their speed bound (target faster
+    # than 0.8 m/s 0.6 % of the time, never for 2 s). "mix": each moving flight is a random wave path,
+    # a constant-speed circle (radius 0.3-0.8 m) or a back-and-forth line (amplitude 0.3-0.8 m, any
+    # horizontal direction), a third each, at a speed drawn from 0.1..target_speed_max that the circle
+    # and line really reach. target_acc_obs: the target's acceleration in body axes goes in the
+    # observation slot of the (absent) other drones, obs[24:27], always 0 for one drone.
+    target_paths: str = "waves"
+    target_acc_obs: bool = False
 
     def __post_init__(self):
         assert self.history_len >= 1
         assert 0 <= self.lag_min <= self.lag_max <= QUEUE
         assert self.target_speed_max >= 0 and 0 <= self.target_still_frac <= 1
         assert self.target_amp_xy > 0 and self.target_amp_z > 0
+        assert self.target_paths in ("waves", "mix")
         assert self.obs_command in ("sent", "applied", "latest")
         assert self.control in ("torque", "rate")
         assert len(self.rate_max) == 3 and min(self.rate_max) > 0 and self.motor_tau >= 0
@@ -188,7 +197,8 @@ class TaskOptions:
                            history_len=self.history_len, smooth_weight=self.smooth_weight,
                            obs_command=self.obs_command, control=self.control,
                            rate_max=self.rate_max, motor_tau=self.motor_tau,
-                           precision_weight=self.precision_weight, precision_scale=self.precision_scale)
+                           precision_weight=self.precision_weight, precision_scale=self.precision_scale,
+                           target_acc_obs=self.target_acc_obs)
 
     def sample_dynamics(self, rng, n):
         """Per-flight physics for n flights (numpy Generator) -> dict of arrays."""
@@ -210,7 +220,7 @@ class TaskOptions:
         }
         if self.target_speed_max > 0:
             out.update(sample_target_paths(rng, n, self.target_speed_max, self.target_still_frac,
-                                           self.target_amp_xy, self.target_amp_z))
+                                           self.target_amp_xy, self.target_amp_z, self.target_paths))
         return out
 
 
@@ -223,7 +233,7 @@ def nominal_dynamics(n, lag=0, mass=1.0, motor=1.0, wind=(0.0, 0.0, 0.0), motor_
 TARGET_WAVES = 2   # sines per axis in a moving-target path
 
 
-def sample_target_paths(rng, n, speed_max, still_frac, amp_xy, amp_z):
+def sample_target_paths(rng, n, speed_max, still_frac, amp_xy, amp_z, kind="waves"):
     """Per-flight moving-target paths: target(t) = T0 + sum_k A_k (sin(w_k t + p_k) - sin p_k).
 
     Frequencies 0.05-0.5 Hz, random phases and direction weights (vertical weight x0.3). The
@@ -240,6 +250,24 @@ def sample_target_paths(rng, n, speed_max, still_frac, amp_xy, amp_z):
     cap = np.array([amp_xy, amp_xy, amp_z])
     axis_sum = amp.sum(axis=1)                                                       # (n, 3)
     amp = amp * np.minimum(1.0, cap / np.maximum(axis_sum, 1e-9))[:, None, :]
+    if kind == "mix":
+        # Same draws as above (so "waves" flights are unchanged), then a family per flight.
+        family = rng.integers(0, 3, n)                       # 0 waves, 1 circle, 2 line
+        size = rng.uniform(0.3, 0.8, n)                      # circle radius / line amplitude (m)
+        start = rng.uniform(0.0, 2 * np.pi, n)               # where on the circle / line it starts
+        turn = np.where(rng.random(n) < 0.5, 1.0, -1.0)      # circle direction
+        heading = rng.uniform(0.0, 2 * np.pi, n)             # line direction
+        w = speed / size                                     # rad/s; speed = size * w exactly
+        for i in np.where(family > 0)[0]:
+            amp[i], omega[i], phase[i] = 0.0, 1.0, 0.0
+            if speed[i] == 0:
+                continue
+            if family[i] == 1:                               # x = r cos(wt+s), y = +-r sin(wt+s)
+                amp[i, 0, 0], omega[i, 0, 0], phase[i, 0, 0] = size[i], w[i], start[i] + np.pi / 2
+                amp[i, 0, 1], omega[i, 0, 1], phase[i, 0, 1] = turn[i] * size[i], w[i], start[i]
+            else:                                            # along (cos h, sin h)
+                for ax, c in ((0, np.cos(heading[i])), (1, np.sin(heading[i]))):
+                    amp[i, 0, ax], omega[i, 0, ax], phase[i, 0, ax] = c * size[i], w[i], start[i]
     return {"tgt_amp": amp.astype(np.float32), "tgt_omega": omega.astype(np.float32),
             "tgt_phase": phase.astype(np.float32)}
 
@@ -252,13 +280,22 @@ def target_at(info, t):
     return pos, vel
 
 
-def relative_obs(obs, target, target_vel):
+def target_acc_at(info, t):
+    """Moving-target acceleration at time t (s)."""
+    amp, omega, phase = info["tgt_amp"], info["tgt_omega"], info["tgt_phase"]
+    return jnp.sum(-amp * omega ** 2 * jnp.sin(omega * t + phase), axis=0)
+
+
+def relative_obs(obs, target, target_vel, target_acc=None):
     """Hover-style observation for a moving target: positions as if the target sat at TARGET_POS,
-    velocities minus the target's. The target-offset term (18:21) is already relative."""
+    velocities minus the target's. The target-offset term (18:21) is already relative. With
+    target_acc, the target's acceleration in body axes fills obs[24:27] (0 for a single drone)."""
     rot = obs[9:18].reshape(3, 3)                       # body -> world rotation (row-major), noisy
     obs = obs.at[0:3].add(-(target - jnp.asarray(TARGET_POS)))
     obs = obs.at[3:6].add(-target_vel)
     obs = obs.at[21:24].add(-(rot.T @ target_vel))      # linear velocity in body axes
+    if target_acc is not None:
+        obs = obs.at[24:27].set(rot.T @ target_acc)
     return obs
 
 
@@ -302,7 +339,7 @@ class HoverTask:
                 info[key] = jnp.asarray(dyn[key], jnp.float32)
             info["tgt_step"] = jnp.zeros((), jnp.int32)
             tgt, tgt_vel = target_at(info, 0.0)
-            obs0 = relative_obs(obs0, tgt, tgt_vel)
+            obs0 = relative_obs(obs0, tgt, tgt_vel, target_acc_at(info, 0.0) if o.target_acc_obs else None)
         info["history"] = jnp.tile(obs0, (o.history_len, 1))
         if o.control == "rate":
             # Firmware PIDs reset, motors already at the nominal hover force.
@@ -323,6 +360,7 @@ class HoverTask:
             # The target moves first: reward, termination and observation all use where it is now.
             step_no = info["tgt_step"] + 1
             tgt, tgt_vel = target_at(info, step_no.astype(jnp.float32) * CONTROL_DT)
+            tgt_acc = target_acc_at(info, step_no.astype(jnp.float32) * CONTROL_DT) if o.target_acc_obs else None
             moved = dict(info, tgt_step=step_no, target_pos=jnp.reshape(tgt, jnp.shape(info["target_pos"])))
             state = state.replace(info=moved)
             info = moved
@@ -330,7 +368,7 @@ class HoverTask:
 
         obs = new.obs
         if o.target_speed_max > 0:
-            obs = relative_obs(obs, tgt, tgt_vel)
+            obs = relative_obs(obs, tgt, tgt_vel, tgt_acc)
         if o.obs_command == "sent":
             obs = obs.at[-4:].set(info["prev_sent"])   # same timing as the lab: a_(t-1)
         elif o.obs_command == "latest":

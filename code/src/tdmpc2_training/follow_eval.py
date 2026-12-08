@@ -21,7 +21,8 @@ The conditions were fixed before any wave-9 model was tested:
   MOTION  still; back-and-forth along x with peak speed 0.25 / 0.5 / 1.0 m/s (0.6 m amplitude);
           circle of radius 0.5 m at 0.5 / 1.0 m/s; vertical bobbing 0.2 m at 0.3 m/s peak;
           random smooth hand-like paths (hover_task's path family, out-of-training seeds)
-          at 0.5 / 1.0 m/s peak speed
+          at 0.5 / 1.0 m/s peak speed; figure eight (0.6 x 0.3 m) at 0.5 / 1.0 m/s peak, a shape no
+          model trained on (added Dec 8 with wave 10)
 
     .venv/bin/python code/src/tdmpc2_training/follow_eval.py <run_dir> [--modes plan64x2,planner,policy]
 -> <run_dir>/follow_<mode>/summary.csv (one row per flight) and conditions.csv (medians per condition)
@@ -56,7 +57,7 @@ ENVS = {
     "lag8": dict(lag=8, motor_tau=0.05, wind=(0.0, 0.0, 0.0)),
 }
 MOTIONS = ["still", "line_0.25", "line_0.5", "line_1.0", "circle_0.5", "circle_1.0", "vertical_0.3",
-           "random_0.5", "random_1.0"]
+           "random_0.5", "random_1.0", "eight_0.5", "eight_1.0"]
 
 
 def motion_paths(name, n, seed):
@@ -71,6 +72,10 @@ def motion_paths(name, n, seed):
     elif kind == "circle":                   # radius 0.5 around (T0x - 0.5, T0y), speed 0.5 w
         amp[:, 0, 0], omega[:, 0, 0], phase[:, 0, 0] = 0.5, speed / 0.5, np.pi / 2
         amp[:, 0, 1], omega[:, 0, 1] = 0.5, speed / 0.5
+    elif kind == "eight":                    # figure eight, never trained on: x = A sin wt, y = A/2 sin 2wt
+        a8 = 0.6                             # peak speed A w sqrt(2) at the crossing
+        amp[:, 0, 0], omega[:, 0, 0] = a8, speed / (a8 * np.sqrt(2))
+        amp[:, 0, 1], omega[:, 0, 1] = a8 / 2, 2 * speed / (a8 * np.sqrt(2))
     elif kind == "vertical":                 # z = 0.2 sin(w t)
         amp[:, 0, 2], omega[:, 0, 2] = 0.2, speed / 0.2
     elif kind == "random":                   # hover_task's family at a FIXED peak-speed bound

@@ -1,0 +1,13 @@
+# Wave 10 (Dec 8, 2026): config_b9_follow_lag4 with practice targets that really move fast.
+# Wave 9's random waves were faster than 0.8 m/s only 0.6 % of the time and never for 2 s, so
+# 1 m/s targets were never practised. "mix": a third of moving flights each follow the random
+# waves, a constant-speed circle (radius 0.3-0.8 m) or a back-and-forth line (amplitude 0.3-0.8 m),
+# at a speed drawn from 0.1-1.3 m/s that circles and lines really reach. 30 % still, as before.
+defaults:
+  - config_b9_follow_lag4
+  - _self_
+
+env:
+  task:
+    target_paths: mix
+    target_speed_max: 1.3
