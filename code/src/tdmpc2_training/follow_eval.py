@@ -182,11 +182,13 @@ def main():
     p.add_argument("--motions", default=",".join(MOTIONS))
     p.add_argument("--envs", default=",".join(ENVS))
     p.add_argument("--starts", type=int, default=50, help="first N of the 50 train_area starts")
+    p.add_argument("--lead", type=float, default=0.0,
+                   help="show the model the target this many seconds ahead (target + lead * velocity)")
     p.add_argument("--overwrite", action="store_true")
     a = p.parse_args()
     t0 = time.time()
     agent, step, cfg = load_agent(a.run_dir)
-    options = run_options(cfg).nominal()
+    options = replace(run_options(cfg).nominal(), target_lead=a.lead)
     small = agent.replace(population_size=64, mppi_iterations=2, num_elites=8,
                           policy_prior_samples=min(agent.policy_prior_samples, 16))
     jobs = {"plan64x2": (small, "planner_64x2", True), "planner": (agent, "planner", True),
@@ -196,7 +198,7 @@ def main():
           f"{run_options(cfg).lag_max}, target speed {run_options(cfg).target_speed_max}", flush=True)
     for mode in a.modes.split(","):
         ag, decision, mpc = jobs[mode]
-        out = a.run_dir / f"follow_{mode}"
+        out = a.run_dir / (f"follow_{mode}" + (f"_lead{a.lead:g}" if a.lead else ""))
         if (out / "summary.csv").exists() and not a.overwrite:
             print(f"  {out}/summary.csv exists, skipped")
             continue

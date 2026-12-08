@@ -154,6 +154,10 @@ class TaskOptions:
     # observation slot of the (absent) other drones, obs[24:27], always 0 for one drone.
     target_paths: str = "waves"
     target_acc_obs: bool = False
+    # Test-time only (0 in training): the model is shown the target target_lead seconds ahead along
+    # its current velocity, target + lead * velocity, to make up for the command delay. Scoring and
+    # reward still use where the target really is. fly_tdmpc2 --follow-lead does the same in the lab.
+    target_lead: float = 0.0
 
     def __post_init__(self):
         assert self.history_len >= 1
@@ -198,7 +202,7 @@ class TaskOptions:
                            obs_command=self.obs_command, control=self.control,
                            rate_max=self.rate_max, motor_tau=self.motor_tau,
                            precision_weight=self.precision_weight, precision_scale=self.precision_scale,
-                           target_acc_obs=self.target_acc_obs)
+                           target_acc_obs=self.target_acc_obs, target_lead=self.target_lead)
 
     def sample_dynamics(self, rng, n):
         """Per-flight physics for n flights (numpy Generator) -> dict of arrays."""
@@ -339,6 +343,8 @@ class HoverTask:
                 info[key] = jnp.asarray(dyn[key], jnp.float32)
             info["tgt_step"] = jnp.zeros((), jnp.int32)
             tgt, tgt_vel = target_at(info, 0.0)
+            if o.target_lead:
+                tgt = tgt + o.target_lead * tgt_vel
             obs0 = relative_obs(obs0, tgt, tgt_vel, target_acc_at(info, 0.0) if o.target_acc_obs else None)
         info["history"] = jnp.tile(obs0, (o.history_len, 1))
         if o.control == "rate":
@@ -368,7 +374,8 @@ class HoverTask:
 
         obs = new.obs
         if o.target_speed_max > 0:
-            obs = relative_obs(obs, tgt, tgt_vel, tgt_acc)
+            shown = tgt + o.target_lead * tgt_vel if o.target_lead else tgt
+            obs = relative_obs(obs, shown, tgt_vel, tgt_acc)
         if o.obs_command == "sent":
             obs = obs.at[-4:].set(info["prev_sent"])   # same timing as the lab: a_(t-1)
         elif o.obs_command == "latest":

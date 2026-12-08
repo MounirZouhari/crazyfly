@@ -3,5 +3,7 @@ w9_lag4,seed_03
 w9_lag8,seed_09
 w9_follow_lag4,seed_04
 w9_follow_lag8,seed_09
+w10_mix,seed_08
+w10_mix_acc,seed_03
 w4_rate_idr_nofix,seed_04
 w4_rate_idr_w128,seed_04
