@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrazyFly · Flight deck</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #151b23; --panel2: #1b222c; --line: #2a3340; --text: #e6edf3; --mute: #8b98a8;
+    --accent: #58c4dc; --good: #3fb950; --warn: #e3b341; --bad: #f85149; --violet: #a78bfa;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Ubuntu, Roboto, sans-serif; }
+  button { font: inherit; }
+  .top { display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: rgba(13,17,23,.92); backdrop-filter: blur(8px); z-index: 10; }
+  .logo { font-weight: 700; font-size: 17px; letter-spacing: .2px; }
+  .logo span { color: var(--accent); }
+  .chips { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+    background: var(--panel2); border: 1px solid var(--line); color: var(--mute); font-size: 12.5px; white-space: nowrap; }
+  .chip b { color: var(--text); font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mute); }
+  .dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+  .dot.live { background: var(--accent); box-shadow: 0 0 0 0 rgba(88,196,220,.6); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(88,196,220,.55); } 70% { box-shadow: 0 0 0 8px rgba(88,196,220,0); } 100% { box-shadow: 0 0 0 0 rgba(88,196,220,0); } }
+  .chip button { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font-size: 12.5px; }
+
+  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 18px; padding: 18px 22px 40px; max-width: 1560px; margin: 0 auto; }
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .card + .card { margin-top: 18px; }
+  h2 { margin: 0 0 14px; font-size: 13px; letter-spacing: .9px; text-transform: uppercase; color: var(--mute); font-weight: 600; }
+  h3 { margin: 18px 0 10px; font-size: 13px; color: var(--mute); font-weight: 600; }
+  .hint { color: var(--mute); font-size: 12.5px; }
+
+  /* settings */
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { border: 0; background: none; color: var(--mute); padding: 8px 6px; border-radius: 8px; cursor: pointer; }
+  .seg button.on { background: #263140; color: var(--text); box-shadow: inset 0 0 0 1px #34404f; }
+  .seg button small { display: block; font-size: 11px; color: var(--mute); }
+  .field { margin-top: 16px; }
+  .field label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+  .field label .val { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+  .field label .val small { color: var(--mute); font-weight: 400; margin-left: 4px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .num label { display: block; font-size: 12px; color: var(--mute); margin-bottom: 4px; }
+  .num input, .num select { width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--text); padding: 7px 9px; font: inherit; font-variant-numeric: tabular-nums; }
+  details { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+  summary { cursor: pointer; color: var(--mute); font-size: 13px; user-select: none; }
+  details[open] summary { margin-bottom: 12px; }
+  .timeline { margin-top: 16px; padding: 12px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
+  .tl-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 8px 0 6px; }
+  .tl-bar div { height: 100%; }
+  .tl-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--mute); }
+  .tl-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--line); background: var(--panel2); color: var(--text); padding: 9px 14px; border-radius: 10px; cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: #3d4a5b; background: #212a35; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.small { padding: 6px 10px; font-size: 12.5px; }
+  .btn.primary { background: #1f6feb; border-color: #1f6feb; }
+  .btn.primary:hover:not(:disabled) { background: #2f7cf5; }
+  .btn.go { background: var(--good); border-color: var(--good); color: #04130a; font-weight: 700; }
+  .btn.ghost { background: none; }
+
+  /* stage */
+  .stage-top { display: grid; grid-template-columns: 300px 1fr; gap: 18px; }
+  @media (max-width: 1300px) { .stage-top { grid-template-columns: 1fr; } }
+  .dial-wrap { display: flex; flex-direction: column; align-items: center; }
+  .dial-msg { margin-top: 8px; text-align: center; min-height: 40px; font-weight: 600; }
+  .dial-msg.good { color: var(--good); } .dial-msg.warn { color: var(--warn); } .dial-msg.bad { color: var(--bad); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat .k { font-size: 11.5px; color: var(--mute); text-transform: uppercase; letter-spacing: .6px; }
+  .stat .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .stat .v small { font-size: 13px; color: var(--mute); font-weight: 500; margin-left: 3px; }
+  .stat.good .v { color: var(--good); } .stat.warn .v { color: var(--warn); } .stat.bad .v { color: var(--bad); }
+  .bar { height: 6px; background: #0f141a; border-radius: 3px; margin-top: 7px; overflow: hidden; }
+  .bar div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+
+  .action { margin-top: 18px; padding: 18px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); }
+  .steps { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .step { display: flex; align-items: center; gap: 8px; color: var(--mute); font-size: 13px; }
+  .step .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px;
+    background: #222b36; border: 1px solid var(--line); }
+  .step.on { color: var(--text); } .step.on .n { background: var(--accent); color: #05222b; border-color: var(--accent); font-weight: 700; }
+  .step.done .n { background: var(--good); color: #04130a; border-color: var(--good); }
+  .step + .step::before { content: ""; width: 26px; height: 1px; background: var(--line); margin-right: 4px; }
+  .preflight { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+  .confirm { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; font-size: 14px; }
+  .confirm input { width: 18px; height: 18px; accent-color: var(--good); }
+  .fly { font-size: 20px; padding: 14px 40px; border-radius: 12px; }
+  .stop { width: 100%; font-size: 26px; font-weight: 800; letter-spacing: 1px; padding: 22px; border-radius: 14px; border: 0;
+    background: var(--bad); color: white; cursor: pointer; box-shadow: 0 8px 30px rgba(248,81,73,.25); }
+  .stop:hover { background: #ff6159; }
+  .stop small { display: block; font-size: 12.5px; font-weight: 500; letter-spacing: 0; opacity: .85; }
+  .banner { margin-top: 14px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); display: none; }
+  .banner.show { display: block; }
+  .banner .t { font-weight: 700; font-size: 16px; }
+  .banner.good { border-color: rgba(63,185,80,.5); background: rgba(63,185,80,.08); }
+  .banner.warn { border-color: rgba(227,179,65,.5); background: rgba(227,179,65,.08); }
+  .banner.bad { border-color: rgba(248,81,73,.5); background: rgba(248,81,73,.08); }
+  .banner .raw { color: var(--mute); font-size: 12.5px; margin-top: 4px; font-family: ui-monospace, monospace; }
+
+  .phasebar { display: flex; gap: 4px; margin: 4px 0 14px; }
+  .phasebar div { flex: 1; text-align: center; font-size: 12px; padding: 6px 0; border-radius: 8px; background: #0f141a; color: var(--mute); border: 1px solid var(--line); }
+  .phasebar div.on { background: rgba(88,196,220,.15); border-color: var(--accent); color: var(--text); font-weight: 600; }
+  .phasebar div.done { color: var(--good); }
+  .charts { display: grid; grid-template-columns: 1fr 300px; gap: 14px; }
+  @media (max-width: 1300px) { .charts { grid-template-columns: 1fr; } }
+  canvas { width: 100%; display: block; background: #0f141a; border: 1px solid var(--line); border-radius: 10px; }
+  .chart-title { display: flex; justify-content: space-between; color: var(--mute); font-size: 12.5px; margin: 0 2px 6px; }
+  .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin: 0 5px 2px 10px; vertical-align: middle; }
+  .live-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
+  @media (max-width: 900px) { .live-stats, .preflight { grid-template-columns: repeat(2, 1fr); } }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--mute); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 8px; border-bottom: 1px solid #1f2731; font-size: 13px; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #1a212b; } tr.sel td { background: #1d2834; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); }
+  .tag.flight { color: var(--accent); border-color: rgba(88,196,220,.4); }
+  .tag.sim { color: var(--violet); border-color: rgba(167,139,250,.4); }
+  .res-good { color: var(--good); } .res-bad { color: var(--bad); } .res-warn { color: var(--warn); }
+  .console { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: #0a0d12; border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; height: 220px; overflow: auto; white-space: pre-wrap; color: #b8c4d2; }
+  .console .run { color: #c9d4e0; } .console .check { color: #7d8a99; }
+  .warnbox { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(227,179,65,.08);
+    border: 1px solid rgba(227,179,65,.4); color: #f2d27a; font-size: 13px; display: none; }
+  .warnbox.show { display: block; }
+  .kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--mute); }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo">CrazyFly <span>·</span> Flight deck</div>
+  <div class="chips">
+    <span class="chip" id="chipLink"><span class="dot" id="dotLink"></span> Interface <b id="txtLink">connecting</b></span>
+    <span class="chip"><span class="dot" id="dotPower"></span> Laptop <b id="txtPower">…</b> <button id="btnPerf" style="display:none">set full speed</button></span>
+    <span class="chip"><span class="dot" id="dotBatt"></span> Drone battery <b id="txtBatt">not read</b> <button id="btnBatt">read</button></span>
+    <span class="chip"><span class="dot" id="dotRun"></span> <b id="txtRun">Idle</b></span>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- ======================= SETTINGS ======================= -->
+  <div>
+    <div class="card">
+      <h2>Flight settings</h2>
+      <div class="hint" style="margin:-6px 0 12px">Saved in this browser. <a href="#" id="presetFirst" style="color:var(--accent)">Use the first-success settings</a></div>
+
+      <div class="num" style="margin-bottom:6px"><label>Model</label></div>
+      <div class="seg" id="segModel">
+        <button data-v="medium">Medium<small>width 256 · calmer</small></button>
+        <button data-v="small">Small<small>width 128 · faster</small></button>
+      </div>
+
+      <div class="num" style="margin:14px 0 6px"><label>Planner</label></div>
+      <div class="seg" id="segMode">
+        <button data-v="small_planner">Small<small>64 × 2</small></button>
+        <button data-v="full_planner">Full<small>slow on laptop</small></button>
+        <button data-v="no_planner">None<small>policy only</small></button>
+      </div>
+
+      <div class="field">
+        <label>Hover height <span class="val" id="vHold"></span></label>
+        <input type="range" id="hold_height" min="0.9" max="1.6" step="0.05">
+      </div>
+      <div class="field">
+        <label>Hover time at that height <span class="val" id="vHover"></span></label>
+        <input type="range" id="hover_time" min="2" max="30" step="1">
+      </div>
+      <div class="field">
+        <label>Hover thrust <span class="val" id="vPct"></span></label>
+        <input type="range" id="hover_pct" min="55" max="85" step="1">
+        <div class="hint">Power this drone needs to hover. Didn't lift off → raise by 2–4. Shot up → lower.</div>
+      </div>
+
+      <div class="timeline">
+        <div class="row" style="justify-content:space-between"><span class="hint">Flight plan</span><b id="tlTotal"></b></div>
+        <div class="tl-bar" id="tlBar"></div>
+        <div class="tl-legend" id="tlLegend"></div>
+      </div>
+
+      <details>
+        <summary>More flight settings</summary>
+        <div class="grid2">
+          <div class="num"><label>Max thrust %</label><input type="number" id="max_pct" min="60" max="100" step="1"></div>
+          <div class="num"><label>Command</label><select id="command"><option value="averaged">averaged plan</option><option value="best">best plan</option></select></div>
+          <div class="num"><label>Climb speed (m/s)</label><input type="number" id="climb_speed" min="0.1" max="1" step="0.05"></div>
+          <div class="num"><label>Landing speed (m/s)</label><input type="number" id="land_speed" min="0.1" max="0.6" step="0.05"></div>
+          <div class="num"><label>Table height (m)</label><input type="number" id="table_height" min="0" max="1.5" step="0.01"></div>
+        </div>
+        <h3>Safety stops</h3>
+        <div class="grid2">
+          <div class="num"><label>Max tilt (deg)</label><input type="number" id="max_tilt" min="20" max="70" step="1"></div>
+          <div class="num"><label>Max sideways (m)</label><input type="number" id="bound" min="0.2" max="2" step="0.05"></div>
+          <div class="num"><label>Max height (m)</label><input type="number" id="max_height" min="1" max="2.5" step="0.05"></div>
+        </div>
+      </details>
+      <details>
+        <summary>Connection (OptiTrack + radio)</summary>
+        <div class="grid2">
+          <div class="num"><label>Rigid body ID</label><input type="number" id="rb_id" min="1" step="1"></div>
+          <div class="num"><label>Radio URI</label><input type="text" id="uri"></div>
+          <div class="num"><label>Motive PC IP</label><input type="text" id="server"></div>
+          <div class="num"><label>This laptop IP</label><input type="text" id="client"></div>
+        </div>
+        <label class="confirm" style="margin-top:12px"><input type="checkbox" id="nose_flip"> Nose flip (rigid body built backwards)</label>
+      </details>
+    </div>
+  </div>
+
+  <!-- ======================= STAGE ======================= -->
+  <div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px">
+        <h2 style="margin:0">Drone check</h2>
+        <button class="btn small" id="btnPreview">Start live check</button>
+      </div>
+      <div class="stage-top">
+        <div class="dial-wrap">
+          <svg id="dial" viewBox="-110 -110 220 220" width="230" height="230">
+            <circle r="96" fill="#0f141a" stroke="#2a3340" stroke-width="2"/>
+            <path id="okArc" fill="none" stroke="rgba(63,185,80,.55)" stroke-width="10"/>
+            <g id="ticks"></g>
+            <text x="0" y="-74" text-anchor="middle" fill="#f85149" font-size="11" font-weight="700">+X</text>
+            <line x1="0" y1="-96" x2="0" y2="-84" stroke="#f85149" stroke-width="3"/>
+            <g id="droneIcon" opacity=".35">
+              <line x1="-34" y1="-34" x2="34" y2="34" stroke="#8b98a8" stroke-width="5" stroke-linecap="round"/>
+              <line x1="34" y1="-34" x2="-34" y2="34" stroke="#8b98a8" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="-34" cy="-34" r="11" fill="none" stroke="#8b98a8" stroke-width="2"/>
+              <circle cx="34" cy="-34" r="11" fill="none" stroke="#8b98a8" stroke-width="2"/>
+              <circle cx="-34" cy="34" r="11" fill="none" stroke="#8b98a8" stroke-width="2"/>
+              <circle cx="34" cy="34" r="11" fill="none" stroke="#8b98a8" stroke-width="2"/>
+              <rect x="-11" y="-14" width="22" height="28" rx="5" fill="#2a3340"/>
+              <path d="M0 -62 L9 -46 L-9 -46 Z" fill="#58c4dc" id="noseArrow"/>
+              <line x1="0" y1="-14" x2="0" y2="-46" stroke="#58c4dc" stroke-width="3"/>
+            </g>
+          </svg>
+          <div class="dial-msg" id="dialMsg">Press “Start live check” to see the drone.</div>
+        </div>
+        <div>
+          <div class="stats">
+            <div class="stat" id="sYaw"><div class="k">Yaw</div><div class="v">–</div></div>
+            <div class="stat" id="sTilt"><div class="k">Tilt</div><div class="v">–</div></div>
+            <div class="stat" id="sTrack"><div class="k">Tracked</div><div class="v">–</div><div class="bar"><div></div></div></div>
+            <div class="stat" id="sX"><div class="k">x</div><div class="v">–</div></div>
+            <div class="stat" id="sY"><div class="k">y</div><div class="v">–</div></div>
+            <div class="stat" id="sZ"><div class="k">Height</div><div class="v">–</div></div>
+          </div>
+          <div class="hint" style="margin-top:10px">Front of the drone (blue lights at the back) along Motive's red +X arrow, flat and still.
+            Yaw must be within ±15°. Tracked should stay near 100%: lift it a little by hand to check the cameras keep it.</div>
+        </div>
+      </div>
+
+      <div class="action" id="action">
+        <div class="steps">
+          <div class="step" id="st1"><span class="n">1</span>Check drone</div>
+          <div class="step" id="st2"><span class="n">2</span>Prepare</div>
+          <div class="step" id="st3"><span class="n">3</span>Fly</div>
+        </div>
+
+        <div id="paneIdle">
+          <div class="row">
+            <button class="btn primary" id="btnPrepare">Prepare flight</button>
+            <button class="btn" id="btnSim">Rehearse in simulator</button>
+            <button class="btn ghost" id="btnDry" title="Real OptiTrack and radio, motors never start">Dry run (motors off)</button>
+          </div>
+          <div class="hint" style="margin-top:10px">“Prepare” loads the model, connects to OptiTrack and the drone and runs the checks. The motors stay off until you press FLY.</div>
+          <div class="warnbox" id="warnPower"></div>
+        </div>
+
+        <div id="paneLoading" style="display:none">
+          <div class="row"><span class="dot live"></span><b id="loadingTxt">Loading the model and connecting…</b></div>
+          <div class="hint" style="margin-top:8px">About 10 seconds. <a href="#" id="cancelLoad" style="color:var(--accent)">Cancel</a></div>
+        </div>
+
+        <div id="paneReady" style="display:none">
+          <b>Pre-flight checks passed.</b> <span class="hint">The model is loaded and the drone is connected. Motors are off.</span>
+          <div class="preflight">
+            <div class="stat" id="pBatt"><div class="k">Battery (rest)</div><div class="v">–</div></div>
+            <div class="stat" id="pYaw"><div class="k">Yaw</div><div class="v">–</div></div>
+            <div class="stat" id="pTilt"><div class="k">Tilt</div><div class="v">–</div></div>
+            <div class="stat" id="pGyro"><div class="k">Gyro (still)</div><div class="v">–</div></div>
+          </div>
+          <label class="confirm"><input type="checkbox" id="chkClear"> Area clear, spotter ready, hands away from the drone</label>
+          <div class="row">
+            <button class="btn go fly" id="btnFly" disabled>FLY</button>
+            <button class="btn" id="btnCancel">Cancel</button>
+          </div>
+        </div>
+
+        <div id="paneFlying" style="display:none">
+          <button class="stop" id="btnStop">STOP MOTORS<small>or press <span class="kbd" style="color:#fff;border-color:#fff8">Space</span> / <span class="kbd" style="color:#fff;border-color:#fff8">Esc</span> anywhere on this page</small></button>
+        </div>
+
+        <div class="banner" id="banner"><div class="t" id="bannerT"></div><div id="bannerD"></div><div class="raw" id="bannerRaw"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px">
+        <h2 style="margin:0" id="liveTitle">Live flight</h2>
+        <span class="hint" id="liveSub"></span>
+      </div>
+      <div class="phasebar" id="phasebar">
+        <div data-p="takeoff">Take-off</div><div data-p="climb">Climb</div><div data-p="hover">Hover</div><div data-p="land">Landing</div>
+      </div>
+      <div class="charts">
+        <div>
+          <div class="chart-title"><span>Height (m) over time (s)</span>
+            <span class="legend"><i style="background:#58c4dc"></i>drone<i style="background:#e3b341"></i>target<i style="background:#3d4a5b"></i>table</span></div>
+          <canvas id="cvHeight" height="260"></canvas>
+        </div>
+        <div>
+          <div class="chart-title"><span>Seen from above</span><span>circle = sideways limit</span></div>
+          <canvas id="cvTop" height="260"></canvas>
+        </div>
+      </div>
+      <div class="live-stats">
+        <div class="stat" id="lErr"><div class="k">Off target</div><div class="v">–</div></div>
+        <div class="stat" id="lTilt"><div class="k">Tilt</div><div class="v">–</div></div>
+        <div class="stat" id="lPct"><div class="k">Thrust</div><div class="v">–</div><div class="bar"><div></div></div></div>
+        <div class="stat" id="lBatt"><div class="k">Battery</div><div class="v">–</div></div>
+        <div class="stat" id="lMs"><div class="k">Decision time</div><div class="v">–</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px">
+        <h2 style="margin:0">Past flights</h2>
+        <label class="hint"><input type="checkbox" id="showSims"> show simulator runs</label>
+      </div>
+      <div style="max-height:320px; overflow:auto">
+        <table>
+          <thead><tr><th>Time</th><th></th><th>Model</th><th>Hover %</th><th>Height</th><th>In air</th><th>Off target</th><th>Decision</th><th>Battery</th><th>Result</th></tr></thead>
+          <tbody id="hist"></tbody>
+        </table>
+      </div>
+      <div class="hint" style="margin-top:8px">Click a row to replay it in the charts above.</div>
+    </div>
+
+    <div class="card">
+      <details open style="border:0; margin:0; padding:0">
+        <summary>Console (what the scripts print)</summary>
+        <div class="console" id="console"></div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DEFAULTS = {
+  model: "medium", mode: "small_planner", command: "averaged",
+  hold_height: 1.3, hover_time: 8, hover_pct: 62, max_pct: 85,
+  climb_speed: 0.3, land_speed: 0.25, table_height: 0.72,
+  max_tilt: 50, bound: 0.8, max_height: 1.8,
+  rb_id: 86, server: "192.168.50.160", client: "192.168.50.192", uri: "radio://0/80/2M/E7E7E7E703", nose_flip: false,
+};
+const FIRST_SUCCESS = { model: "medium", mode: "small_planner", command: "averaged", hover_pct: 62, max_pct: 85,
+  hold_height: 1.3, hover_time: 8, nose_flip: false };
+let S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("crazyfly-settings") || "{}") };
+
+const NUM_FIELDS = ["hold_height", "hover_time", "hover_pct", "max_pct", "climb_speed", "land_speed", "table_height",
+                    "max_tilt", "bound", "max_height", "rb_id"];
+const TEXT_FIELDS = ["server", "client", "uri", "command"];
+
+function save() { localStorage.setItem("crazyfly-settings", JSON.stringify(S)); }
+function renderSettings() {
+  for (const k of NUM_FIELDS) $(k).value = S[k];
+  for (const k of TEXT_FIELDS) $(k).value = S[k];
+  $("nose_flip").checked = !!S.nose_flip;
+  for (const [seg, key] of [["segModel", "model"], ["segMode", "mode"]])
+    for (const b of $(seg).querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === S[key]);
+  const above = Math.round((S.hold_height - S.table_height) * 100);
+  $("vHold").innerHTML = `${(+S.hold_height).toFixed(2)} m<small>${above} cm above the table</small>`;
+  $("vHover").innerHTML = `${S.hover_time} s`;
+  $("vPct").innerHTML = `${S.hover_pct}%<small>max ${S.max_pct}%</small>`;
+  renderTimeline();
+  renderPowerWarning();
+}
+function plan() {
+  const takeoff = 0.7;
+  const climb = Math.max(0, S.hold_height - (S.table_height + 0.08)) / Math.max(S.climb_speed, 0.05);
+  const land = Math.max(0, S.hold_height - S.table_height) / Math.max(S.land_speed, 0.05);
+  return { takeoff, climb, hover: +S.hover_time, land, total: takeoff + climb + +S.hover_time + land };
+}
+function renderTimeline() {
+  const p = plan();
+  const parts = [["Take-off", p.takeoff, "#8b98a8"], ["Climb", p.climb, "#a78bfa"], ["Hover", p.hover, "#58c4dc"], ["Landing", p.land, "#3fb950"]];
+  $("tlTotal").textContent = `≈ ${p.total.toFixed(1)} s in the air`;
+  $("tlBar").innerHTML = parts.map(([, s, c]) => `<div style="flex:${s};background:${c}"></div>`).join("");
+  $("tlLegend").innerHTML = parts.map(([n, s, c]) => `<span><i style="background:${c}"></i>${n} ${s.toFixed(1)} s</span>`).join("");
+}
+for (const k of NUM_FIELDS) $(k).addEventListener("input", (e) => { S[k] = parseFloat(e.target.value); save(); renderSettings(); });
+for (const k of TEXT_FIELDS) $(k).addEventListener("input", (e) => { S[k] = e.target.value.trim(); save(); });
+$("nose_flip").addEventListener("change", (e) => { S.nose_flip = e.target.checked; save(); });
+for (const [seg, key] of [["segModel", "model"], ["segMode", "mode"]])
+  $(seg).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S[key] = b.dataset.v; save(); renderSettings(); });
+$("presetFirst").addEventListener("click", (e) => { e.preventDefault(); S = { ...S, ...FIRST_SUCCESS }; save(); renderSettings(); });
+
+// ---------------------------------------------------------------- laptop + battery
+let laptop = { plugged: true, profile: null };
+async function refreshLaptop() {
+  try { laptop = await (await fetch("/api/laptop")).json(); } catch { return; }
+  const ok = laptop.plugged && (!laptop.profile || laptop.profile === "performance");
+  $("dotPower").className = "dot " + (!laptop.plugged ? "bad" : ok ? "good" : "warn");
+  $("txtPower").textContent = (laptop.plugged ? "plugged in" : "ON BATTERY") + (laptop.profile ? ` · ${laptop.profile}` : "");
+  $("btnPerf").style.display = laptop.profile && laptop.profile !== "performance" ? "" : "none";
+  renderPowerWarning();
+}
+function renderPowerWarning() {
+  const msgs = [];
+  if (!laptop.plugged && S.mode !== "no_planner") msgs.push("The laptop is on battery: the planner gets 3–5× slower and the flight script refuses to start. Plug the charger in.");
+  if (laptop.profile && laptop.profile !== "performance") msgs.push(`Laptop power mode is “${laptop.profile}”. Decisions slowed from 13 to 29 ms mid-flight at 19:13; “set full speed” at the top fixes that.`);
+  if (S.mode === "full_planner") msgs.push("The full planner is too slow for 50 decisions a second on this laptop. The flights that worked used the small planner.");
+  $("warnPower").innerHTML = msgs.join("<br>");
+  $("warnPower").classList.toggle("show", msgs.length > 0);
+}
+$("btnPerf").addEventListener("click", async () => { await fetch("/api/laptop/performance", { method: "POST" }); refreshLaptop(); });
+$("btnBatt").addEventListener("click", async () => {
+  $("txtBatt").textContent = "reading…"; $("btnBatt").disabled = true;
+  try {
+    const r = await (await fetch("/api/battery", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uri: S.uri }) })).json();
+    setBattery(r.volts, r.text);
+  } finally { $("btnBatt").disabled = false; }
+});
+function setBattery(v, text) {
+  if (v == null) { $("txtBatt").textContent = "no answer"; $("dotBatt").className = "dot bad"; $("txtBatt").title = text || ""; return; }
+  $("txtBatt").textContent = `${v.toFixed(2)} V (rest)`;
+  $("txtBatt").title = text || "";
+  $("dotBatt").className = "dot " + (v >= 3.95 ? "good" : v >= 3.8 ? "warn" : "bad");
+}
+setInterval(refreshLaptop, 5000); refreshLaptop();
+
+// ---------------------------------------------------------------- yaw dial
+(function buildDial() {
+  const g = $("ticks"); let html = "";
+  for (let a = 0; a < 360; a += 15) {
+    const r1 = a % 90 === 0 ? 84 : 89, rad = (a - 90) * Math.PI / 180;
+    html += `<line x1="${96 * Math.cos(rad)}" y1="${96 * Math.sin(rad)}" x2="${r1 * Math.cos(rad)}" y2="${r1 * Math.sin(rad)}" stroke="#3d4a5b" stroke-width="${a % 90 === 0 ? 2 : 1}"/>`;
+  }
+  g.innerHTML = html;
+  const arc = (deg) => { const r = (deg - 90) * Math.PI / 180; return [96 * Math.cos(r), 96 * Math.sin(r)]; };
+  const [x1, y1] = arc(-15), [x2, y2] = arc(15);
+  $("okArc").setAttribute("d", `M ${x1} ${y1} A 96 96 0 0 1 ${x2} ${y2}`);
+})();
+function setStat(id, text, cls, unit = "") {
+  const el = $(id); el.className = "stat" + (cls ? " " + cls : "");
+  el.querySelector(".v").innerHTML = text + (unit ? `<small>${unit}</small>` : "");
+}
+let lastPose = 0;
+function showPose(p) {
+  lastPose = Date.now();
+  if (p.missing) {
+    $("droneIcon").setAttribute("opacity", ".25");
+    $("dialMsg").className = "dial-msg bad";
+    $("dialMsg").textContent = `Motive is not sending rigid body ${p.rb_id}. Is it selected and streaming, with that Streaming ID?`;
+    return;
+  }
+  // yaw > 0 = counter-clockwise seen from above; the screen turns clockwise for positive angles
+  $("droneIcon").setAttribute("transform", `rotate(${-p.yaw})`);
+  $("droneIcon").setAttribute("opacity", "1");
+  const yawOk = Math.abs(p.yaw) <= 15, tiltOk = p.tilt <= 20, trackOk = p.tracked >= 90;
+  setStat("sYaw", p.yaw.toFixed(1), yawOk ? "good" : "bad", "°");
+  setStat("sTilt", p.tilt.toFixed(1), tiltOk ? "good" : "bad", "°");
+  setStat("sTrack", p.tracked.toFixed(0), trackOk ? "good" : p.tracked >= 60 ? "warn" : "bad", "%");
+  $("sTrack").querySelector(".bar div").style.width = p.tracked + "%";
+  setStat("sX", p.x.toFixed(3), "", "m"); setStat("sY", p.y.toFixed(3), "", "m"); setStat("sZ", p.z.toFixed(3), "", "m");
+  let msg, cls;
+  if (p.tilt > 150) { msg = "Upside down? Or the rigid body was made upside down: rebuild it in Motive."; cls = "bad"; }
+  else if (!tiltOk) { msg = "Put the drone flat on the table."; cls = "bad"; }
+  else if (!yawOk) {
+    const turn = Math.round(Math.abs(p.yaw));
+    if (turn > 150) { msg = `Facing backwards (${p.yaw.toFixed(0)}°). Turn it around, or rebuild the rigid body with the front along +X.`; }
+    else { msg = `Turn the drone ${p.yaw > 0 ? "clockwise ↻" : "counter-clockwise ↺"} by about ${turn}°`; }
+    cls = "warn";
+  } else if (!trackOk) { msg = "Direction OK, but the cameras keep losing it: check the markers."; cls = "warn"; }
+  else { msg = "Ready: facing +X, flat, tracked."; cls = "good"; }
+  $("dialMsg").className = "dial-msg " + cls; $("dialMsg").textContent = msg;
+  if (cls === "good") markStep(1, "done");
+}
+let previewOn = false;
+$("btnPreview").addEventListener("click", async () => {
+  await fetch("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: !previewOn, settings: S }) });
+});
+function setPreview(on) {
+  previewOn = on;
+  $("btnPreview").textContent = on ? "Stop live check" : "Start live check";
+  if (on) { $("dialMsg").className = "dial-msg"; $("dialMsg").textContent = "Connecting to OptiTrack…"; }
+  else { $("droneIcon").setAttribute("opacity", ".35"); }
+}
+
+// ---------------------------------------------------------------- run control
+const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+async function startRun(kind) {
+  resetLive(kind);
+  const r = await post("/api/run", { settings: S, kind });
+  if (!r.ok) { const e = await r.json(); showBanner("bad", "Could not start", e.error || ""); }
+}
+$("btnPrepare").addEventListener("click", () => startRun("flight"));
+$("btnSim").addEventListener("click", () => startRun("sim"));
+$("btnDry").addEventListener("click", () => startRun("dry"));
+$("btnFly").addEventListener("click", () => post("/api/confirm"));
+$("btnCancel").addEventListener("click", () => post("/api/stop"));
+$("cancelLoad").addEventListener("click", (e) => { e.preventDefault(); post("/api/stop"); });
+$("btnStop").addEventListener("click", () => post("/api/stop"));
+$("chkClear").addEventListener("change", (e) => { $("btnFly").disabled = !e.target.checked; });
+window.addEventListener("keydown", (e) => {
+  if ((e.code === "Space" || e.code === "Escape") && (job.state === "flying" || job.state === "loading" && job.info.confirming)) {
+    e.preventDefault(); post("/api/stop");
+  }
+}, true);
+
+let job = { state: "idle", info: {} };
+function markStep(n, how) {
+  for (let i = 1; i <= 3; i++) {
+    const el = $("st" + i);
+    if (how === "reset") el.className = "step";
+    else if (i === n) el.className = "step " + how;
+  }
+}
+function showPane(name) {
+  for (const p of ["Idle", "Loading", "Ready", "Flying"]) $("pane" + p).style.display = p === name ? "" : "none";
+}
+function onJob(j) {
+  job = j;
+  const st = j.state, kind = j.run_kind;
+  const runningKind = kind === "sim" ? "Simulator" : kind === "dry" ? "Dry run" : "Flight";
+  const label = { idle: "Idle", loading: j.info.confirming ? "Starting motors…" : `${runningKind}: preparing`, ready: "Ready to fly", flying: kind === "flight" ? "FLYING" : `${runningKind}: running`, ended: "Finished" }[st] || st;
+  $("txtRun").textContent = label;
+  $("dotRun").className = "dot " + (st === "flying" ? (kind === "flight" ? "bad" : "live") : st === "ready" ? "good" : st === "loading" ? "live" : "");
+  if (st === "loading") {
+    showPane(j.info.confirming || kind !== "flight" ? "Flying" : "Loading");
+    $("loadingTxt").textContent = "Loading the model and connecting to OptiTrack and the drone…";
+    markStep(2, "on");
+  } else if (st === "ready") {
+    showPane("Ready"); markStep(2, "done"); markStep(3, "on");
+    $("chkClear").checked = false; $("btnFly").disabled = true;
+    const c = j.info.checks || {}, p = j.info.pose || {};
+    if (c.vbat != null) { setStat("pBatt", c.vbat.toFixed(2), c.vbat >= 3.95 ? "good" : c.vbat >= 3.8 ? "warn" : "bad", "V"); setBattery(c.vbat); }
+    if (p.yaw != null) setStat("pYaw", p.yaw.toFixed(1), Math.abs(p.yaw) <= 15 ? "good" : "bad", "°");
+    if (p.tilt != null) setStat("pTilt", p.tilt.toFixed(1), p.tilt <= 20 ? "good" : "bad", "°");
+    if (c.gyro) { const g = Math.max(...c.gyro.map(Math.abs)); setStat("pGyro", g.toFixed(1), g < 2 ? "good" : "warn", "°/s"); }
+  } else if (st === "flying") {
+    showPane("Flying"); markStep(3, "on");
+    if (j.info.started) startInfo = j.info.started;
+  } else if (st === "ended") {
+    showPane("Idle"); markStep(1, "reset");
+    if (!j.alive) explainEnd(j);
+    refreshHistory();
+  } else { showPane("Idle"); }
+  $("btnPrepare").disabled = $("btnSim").disabled = $("btnDry").disabled = j.alive;
+}
+
+const REASONS = [
+  [/^landed/, "good", "Landed normally", "The flight went through the whole plan and glided back to the table."],
+  [/^Ctrl\+C/, "warn", "Stopped by you", "STOP was pressed: the motors were cut."],
+  [/^tilt/, "bad", "Tilted too far", "The drone leaned past the safety limit, so the motors were cut to protect it."],
+  [/sideways/, "bad", "Drifted too far sideways", "It left the safety circle around the hover point."],
+  [/^height/, "bad", "Too high", "It climbed above the height limit."],
+  [/frozen/, "bad", "OptiTrack lost the drone", "The position stopped updating (markers hidden or rigid body lost). Check the markers and camera view."],
+  [/opposite ways/, "bad", "Motive's rigid body is turned", "OptiTrack and the drone's gyro disagree. Rebuild the rigid body with the front along +X (or toggle nose flip)."],
+  [/no gyro/, "bad", "Radio lost the drone", "No gyro data arrived over the radio."],
+  [/did not lift off/, "warn", "Didn't lift off", "Not enough power: raise “Hover thrust” by 2–4 (or charge the battery)."],
+  [/late decisions/, "bad", "Laptop too slow", "Ten late decisions in a row. Plug in and set the laptop to full speed."],
+  [/charger unplugged/, "bad", "Charger unplugged", "The laptop went on battery during the flight."],
+  [/^Yaw/, "warn", "Not facing +X", "Turn the drone so its front points along Motive's red +X arrow (use the live check)."],
+  [/^Tilt/, "warn", "Not flat", "The drone must sit flat and still on the table."],
+  [/Laptop on battery/, "warn", "Laptop on battery", "Plug the charger in: the planner is too slow on battery."],
+  [/No OptiTrack pose|No NatNet rigid body/, "bad", "No OptiTrack", "Motive is not sending this rigid body. Check Motive streaming and the IDs/IPs."],
+  [/No gyro data/, "bad", "No radio data", "Is the drone on, and the Crazyradio plugged in?"],
+  [/Not flying/, "warn", "Cancelled", "Nothing was flown."],
+  [/dry run finished/, "good", "Dry run finished", "Everything ran; the motors never started."],
+];
+function explainEnd(j) {
+  const reason = (j.info.end && j.info.end.reason) || j.info.refused || "ended";
+  let hit = REASONS.find(([re]) => re.test(reason));
+  let [, cls, title, text] = hit || [null, "warn", "Stopped", "See the console for details."];
+  if (j.run_kind === "sim") {
+    const pass = consoleText.includes("  PASS"), fail = consoleText.includes("  FAIL");
+    if (pass || fail) { cls = pass ? "good" : "warn"; title = pass ? "Simulator: PASS" : "Simulator: finished, but not within 5 cm";
+      const m = consoleText.match(/hover, last 3 s: [^\n]*/); text = m ? m[0] : ""; }
+  }
+  const p = j.info.end && j.info.end.flew === false && j.run_kind === "flight" ? " (motors never started)" : "";
+  showBanner(cls, title + p, text, reason);
+}
+function showBanner(cls, title, text, raw) {
+  const b = $("banner"); b.className = "banner show " + cls;
+  $("bannerT").textContent = title; $("bannerD").textContent = text || ""; $("bannerRaw").textContent = raw ? "Script said: " + raw : "";
+}
+
+// ---------------------------------------------------------------- live charts
+let tel = [], startInfo = null, liveMode = "live";
+function resetLive(kind) {
+  tel = []; startInfo = null; liveMode = "live";
+  $("banner").className = "banner";
+  $("liveTitle").textContent = kind === "sim" ? "Simulator flight" : kind === "dry" ? "Dry run" : "Live flight";
+  $("liveSub").textContent = "";
+  document.querySelectorAll("#hist tr").forEach((r) => r.classList.remove("sel"));
+  consoleText = "";
+}
+function onTel(m) {
+  if (liveMode !== "live") { tel = []; liveMode = "live"; }
+  tel.push(m);
+  if (tel.length > 6000) tel.shift();
+  setStat("lErr", (m.err * 100).toFixed(1), m.err < 0.1 ? "good" : m.err < 0.3 ? "warn" : "bad", "cm");
+  setStat("lTilt", m.tilt.toFixed(1), m.tilt < 15 ? "good" : m.tilt < 30 ? "warn" : "bad", "°");
+  setStat("lPct", m.pct.toFixed(0), m.pct >= S.max_pct - 0.5 || m.pct < 1 ? "warn" : "", "%");
+  $("lPct").querySelector(".bar div").style.width = Math.min(100, m.pct) + "%";
+  if (m.vbat != null) setStat("lBatt", m.vbat.toFixed(2), m.vbat >= 3.2 ? "good" : m.vbat >= 3.0 ? "warn" : "bad", "V");
+  const recent = tel.slice(-25).filter((r) => r.ms > 0).map((r) => r.ms).sort((a, b) => a - b);
+  if (recent.length) { const med = recent[recent.length >> 1]; setStat("lMs", med.toFixed(0), med < 20 ? "good" : med < 28 ? "warn" : "bad", "ms"); }
+  setPhase(m);
+  $("liveSub").textContent = `t = ${m.t.toFixed(1)} s`;
+}
+function setPhase(m) {
+  let p = m.phase;
+  if (p === "hover" && m.target_z < (startInfo ? startInfo.hold : S.hold_height) - 0.005) p = "climb";
+  const order = ["takeoff", "climb", "hover", "land"], i = order.indexOf(p);
+  document.querySelectorAll("#phasebar div").forEach((d, k) => { d.className = k === i ? "on" : k < i ? "done" : ""; });
+}
+function fitCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return [ctx, w, h];
+}
+function drawHeight() {
+  const [ctx, w, h] = fitCanvas($("cvHeight"));
+  ctx.clearRect(0, 0, w, h);
+  const L = 42, R = 12, T = 12, B = 26, pw = w - L - R, ph = h - T - B;
+  const table = startInfo ? startInfo.rest_z : S.table_height;
+  const tMax = Math.max(plan().total + 1, tel.length ? tel[tel.length - 1].t + 0.5 : 0);
+  const zMin = Math.min(0.3, ...tel.map((r) => r.z)) , zMax = Math.max(S.hold_height + 0.3, ...tel.map((r) => r.z));
+  const X = (t) => L + (t / tMax) * pw, Y = (z) => T + (1 - (z - zMin) / (zMax - zMin)) * ph;
+  ctx.font = "11px system-ui"; ctx.fillStyle = "#8b98a8"; ctx.strokeStyle = "#1f2731"; ctx.lineWidth = 1;
+  for (let z = Math.ceil(zMin * 5) / 5; z <= zMax; z += 0.2) {
+    ctx.beginPath(); ctx.moveTo(L, Y(z)); ctx.lineTo(w - R, Y(z)); ctx.stroke(); ctx.fillText(z.toFixed(1), 8, Y(z) + 4);
+  }
+  const tStep = tMax > 30 ? 5 : 2;
+  for (let t = 0; t <= tMax; t += tStep) ctx.fillText(t.toFixed(0), X(t) - 3, h - 8);
+  ctx.fillStyle = "rgba(61,74,91,.35)"; ctx.fillRect(L, Y(table), pw, Math.max(0, Y(zMin) - Y(table)));
+  ctx.strokeStyle = "#3d4a5b"; ctx.beginPath(); ctx.moveTo(L, Y(table)); ctx.lineTo(w - R, Y(table)); ctx.stroke();
+  if (!tel.length) { ctx.fillStyle = "#8b98a8"; ctx.font = "13px system-ui"; ctx.fillText("Waiting for a flight…", L + 12, T + 22); return; }
+  const line = (key, color, width, dash) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.beginPath();
+    let first = true;
+    for (const r of tel) { if (r[key] == null) continue; const x = X(r.t), y = Y(r[key]); first ? ctx.moveTo(x, y) : ctx.lineTo(x, y); first = false; }
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  line("target_z", "#e3b341", 1.5, [5, 4]);
+  line("z", "#58c4dc", 2.2);
+  const last = tel[tel.length - 1];
+  ctx.fillStyle = "#58c4dc"; ctx.beginPath(); ctx.arc(X(last.t), Y(last.z), 4, 0, 7); ctx.fill();
+}
+function drawTop() {
+  const [ctx, w, h] = fitCanvas($("cvTop"));
+  ctx.clearRect(0, 0, w, h);
+  const bound = startInfo ? startInfo.bound : S.bound, cx = w / 2, cy = h / 2, sc = (Math.min(w, h) / 2 - 16) / (bound * 1.1);
+  ctx.strokeStyle = "#1f2731"; ctx.lineWidth = 1;
+  for (let r = 0.2; r < bound; r += 0.2) { ctx.beginPath(); ctx.arc(cx, cy, r * sc, 0, 7); ctx.stroke(); }
+  ctx.strokeStyle = "rgba(248,81,73,.6)"; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(cx, cy, bound * sc, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = "#2a3340"; ctx.beginPath(); ctx.moveTo(cx - 8, cy); ctx.lineTo(cx + 8, cy); ctx.moveTo(cx, cy - 8); ctx.lineTo(cx, cy + 8); ctx.stroke();
+  ctx.fillStyle = "#f85149"; ctx.font = "bold 11px system-ui"; ctx.fillText("+X →", w - 42, cy - 6);
+  ctx.fillStyle = "#8b98a8"; ctx.font = "11px system-ui"; ctx.fillText("20 cm rings", 8, h - 8);
+  if (!tel.length) return;
+  const hx = startInfo ? startInfo.hover_x : tel[0].x, hy = startInfo ? startInfo.hover_y : tel[0].y;
+  // +X to the right, +Y up on screen (seen from above, Z up)
+  const P = (r) => [cx + (r.x - hx) * sc, cy - (r.y - hy) * sc];
+  const n = tel.length;
+  for (let i = 1; i < n; i++) {
+    const a = P(tel[i - 1]), b = P(tel[i]);
+    ctx.strokeStyle = `rgba(88,196,220,${0.15 + 0.85 * i / n})`; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+  }
+  const [lx, ly] = P(tel[n - 1]);
+  ctx.fillStyle = "#58c4dc"; ctx.beginPath(); ctx.arc(lx, ly, 5, 0, 7); ctx.fill();
+}
+function frame() { drawHeight(); drawTop(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+
+// ---------------------------------------------------------------- history
+async function refreshHistory() {
+  let rows = [];
+  try { rows = await (await fetch("/api/history")).json(); } catch { return; }
+  const showSims = $("showSims").checked;
+  rows = rows.filter((r) => r.kind === "flight" || (showSims && r.kind !== "flight"));
+  $("hist").innerHTML = rows.map((r) => {
+    let res, cls;
+    const reason = r.reason || "";
+    if (r.landed || /^landed/.test(reason)) { res = "landed"; cls = "res-good"; }
+    else if (reason) { const hit = REASONS.find(([re]) => re.test(reason)); res = hit ? hit[2] : reason; cls = hit && hit[1] === "good" ? "res-good" : "res-bad"; }
+    else { res = r.air_s > 0 ? "stopped" : "no flight"; cls = r.air_s > 0 ? "res-bad" : "res-warn"; }
+    const tagc = r.kind === "flight" ? "flight" : "sim";
+    return `<tr class="click" data-s="${r.stamp}" data-k="${r.kind}">
+      <td>${r.when}</td><td><span class="tag ${tagc}">${r.kind}</span></td><td>${r.model || "–"}</td>
+      <td>${r.hover_pct ?? "–"}</td><td>${r.hold_height ? r.hold_height.toFixed(2) + " m" : "–"}</td>
+      <td>${r.air_s ? r.air_s.toFixed(1) + " s" : "–"}</td><td>${r.err_cm != null ? r.err_cm + " cm" : "–"}</td>
+      <td>${r.ms != null ? r.ms + " ms" : "–"}</td>
+      <td>${r.vbat_rest != null ? r.vbat_rest.toFixed(2) : "–"}${r.vbat_air != null ? " → " + r.vbat_air.toFixed(2) : ""}</td>
+      <td class="${cls}">${res}</td></tr>`;
+  }).join("") || `<tr><td colspan="10" class="hint">No flights yet.</td></tr>`;
+}
+$("showSims").addEventListener("change", refreshHistory);
+$("hist").addEventListener("click", async (e) => {
+  const tr = e.target.closest("tr[data-s]"); if (!tr || job.state === "flying") return;
+  document.querySelectorAll("#hist tr").forEach((r) => r.classList.toggle("sel", r === tr));
+  const d = await (await fetch(`/api/trace/${tr.dataset.s}/${tr.dataset.k}`)).json();
+  if (d.error) return;
+  liveMode = "replay";
+  tel = d.t.map((t, i) => ({ t, x: d.x[i], y: d.y[i], z: d.z[i], target_z: d.target_z[i], err: d.err_m[i], tilt: d.tilt_deg[i], pct: d.pct[i], ms: d.decide_ms[i], vbat: d.vbat[i], phase: d.phase[i] }));
+  const hv = tel.find((r) => r.phase !== "takeoff") || tel[0];
+  startInfo = { hover_x: tel[0].x, hover_y: tel[0].y, rest_z: tel[0].z, bound: S.bound, hold: Math.max(...tel.map((r) => r.target_z || 0)) };
+  $("liveTitle").textContent = `Replay: ${tr.dataset.k} at ${tr.children[0].textContent}`;
+  $("liveSub").textContent = `${tel.length} samples`;
+  document.querySelectorAll("#phasebar div").forEach((x) => (x.className = ""));
+});
+refreshHistory();
+
+// ---------------------------------------------------------------- console + events
+let consoleText = "";
+function log(line, source) {
+  consoleText += line + "\n";
+  const c = $("console"), atBottom = c.scrollTop + c.clientHeight >= c.scrollHeight - 30;
+  const div = document.createElement("div"); div.className = source; div.textContent = line; c.appendChild(div);
+  while (c.childNodes.length > 1500) c.removeChild(c.firstChild);
+  if (atBottom) c.scrollTop = c.scrollHeight;
+}
+function connect() {
+  const es = new EventSource("/api/events");
+  es.onopen = () => { $("dotLink").className = "dot good"; $("txtLink").textContent = "connected"; };
+  es.onerror = () => { $("dotLink").className = "dot bad"; $("txtLink").textContent = "server not running"; };
+  es.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    switch (m.kind) {
+      case "hello": onJob(m.job); setPreview(m.preview); break;
+      case "job": onJob(m); break;
+      case "tel": onTel(m); break;
+      case "pose": showPose(m); break;
+      case "preview_state": setPreview(m.running); break;
+      case "log": if (!/^\s*$/.test(m.line)) log(m.line, m.source); break;
+      case "history_changed": refreshHistory(); break;
+    }
+  };
+}
+connect();
+renderSettings();
+</script>
+</body>
+</html>

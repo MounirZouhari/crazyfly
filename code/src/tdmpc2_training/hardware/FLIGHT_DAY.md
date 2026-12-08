@@ -6,6 +6,14 @@ Script: `fly_tdmpc2.py` (this folder). Models: `outputs/flight_pack/models/`
 
 Run everything from the repo root with `.venv/bin/python`.
 
+## Flight deck (browser interface)
+
+    .venv/bin/python code/src/tdmpc2_training/hardware/flight_ui.py     # then open http://127.0.0.1:8050
+
+Pick model, planner, height, hover time and thrust; live yaw/tracking check; Prepare -> FLY;
+STOP button or Space/Esc; live height and top-view charts; past flights with replay.
+It runs the same fly_tdmpc2.py (with --ui), so all its safety stops apply.
+
 ## Once on this laptop
 
 1. Crazyradio USB permission (needs your password):

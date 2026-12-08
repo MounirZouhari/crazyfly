@@ -333,11 +333,26 @@ def parse_args():
     p.add_argument("--allow-battery", action="store_true",
                    help="fly with the laptop unplugged (the planner gets 3-5x slower on battery)")
     p.add_argument("--yes", action="store_true", help="do not ask for confirmation before take-off")
+    p.add_argument("--ui", action="store_true", help="also print '@UI {json}' progress lines (for flight_ui.py)")
     return p.parse_args()
 
 
 def main():
     a = parse_args()
+
+    def ui(**fields):
+        """One machine-readable line for the browser interface (flight_ui.py)."""
+        if a.ui:
+            def clean(v):   # JSON has no NaN: send null
+                if isinstance(v, dict):
+                    return {k: clean(x) for k, x in v.items()}
+                if isinstance(v, (list, tuple)):
+                    return [clean(x) for x in v]
+                if isinstance(v, float) and not np.isfinite(v):
+                    return None
+                return v
+            print("@UI " + json.dumps(clean(fields)), flush=True)
+
     run_dir = Path(a.run_dir) if a.run_dir else MODELS[a.model]
     use_planner, plan = MODES[a.mode]
     gain = a.hover_pct / SIM_HOVER_PCT
@@ -398,6 +413,7 @@ def main():
         pos, q, _, _ = pose
         tilt, yaw = tilt_deg(q), yaw_deg(q)
         print(f"Drone at x={pos[0]:.3f} y={pos[1]:.3f} z={pos[2]:.3f} m (floor = 0), yaw {yaw:.0f} deg, tilt {tilt:.1f} deg")
+        ui(pose={"x": float(pos[0]), "y": float(pos[1]), "z": float(pos[2]), "yaw": yaw, "tilt": tilt})
         if tilt > 20:
             sys.exit(f"Tilt {tilt:.0f} deg: the drone must sit flat and still on the table (over 150 deg = "
                      "upside down, or the rigid body was made upside down: rebuild it in Motive).")
@@ -415,6 +431,7 @@ def main():
             sys.exit("No gyro data from the radio.")
         vbat = getattr(radio, "vbat", float("nan"))
         print(f"Gyro {np.round(gyro_deg, 1)} deg/s, battery {vbat:.2f} V")
+        ui(checks={"vbat": float(vbat), "gyro": [float(g) for g in gyro_deg]})
         if not a.sim_test and vbat < a.min_vbat:
             print(f"WARNING: battery {vbat:.2f} V is below {a.min_vbat} V. Flying anyway; the drone may lift "
                   "weakly, so raise --hover-pct if it does not leave the table.")
@@ -426,6 +443,7 @@ def main():
               f"thrust gain {gain:.3f} (hover {a.hover_pct:.0f}%), max {a.max_pct:.0f}%")
         print(f"Will hover {a.duration:.0f} s, then glide down to the table at {a.land_speed} m/s.")
         if not (a.dry_run or a.sim_test or a.yes):
+            ui(ask="fly")
             if input('Area clear, spotter ready? Type "fly" to start: ').strip().lower() != "fly":
                 sys.exit("Not flying.")
 
@@ -434,6 +452,9 @@ def main():
             radio.unlock()
             motors_on = True
         print("DRY RUN: nothing is sent to the motors." if a.dry_run else "Motors on. Ctrl+C stops them at once.")
+        ui(started={"hover_x": float(hover[0]), "hover_y": float(hover[1]), "hold": a.hold_height,
+                    "rest_z": rest_z, "bound": a.bound, "duration": a.duration})
+        last_ui = -1.0
 
         # Control loop ----------------------------------------------------------------------------------
         fields = ["t", "phase", "x", "y", "z", "vx", "vy", "vz", "qx", "qy", "qz", "qw", "gx", "gy", "gz",
@@ -565,6 +586,13 @@ def main():
                 print("   axis check (gyro vs OptiTrack): " + "  ".join(
                     f"{'xyz'[k]}: " + ("not tilted yet" if agree_n[k] < 4 else ("AGREE" if corr[k] > 0.5 else
                     ("OPPOSITE" if corr[k] < -0.5 else "unclear"))) for k in range(3)))
+            if a.ui and t - last_ui >= 0.05:
+                last_ui = t
+                ui(tel={"t": round(t, 3), "phase": phase, "x": round(float(pos[0]), 4), "y": round(float(pos[1]), 4),
+                        "z": round(float(pos[2]), 4), "target_z": round(float(target_z), 4), "err": round(err, 4),
+                        "tilt": round(tilt, 2), "pct": round(pct, 2), "ms": round(decide_ms, 2),
+                        "vbat": round(float(getattr(radio, "vbat", float("nan"))), 3),
+                        "rates": [round(float(args[k]), 1) for k in ("roll", "pitch", "yawrate")]})
             if t - last_print >= 0.25:
                 last_print = t
                 print(f"t={t:5.2f}s {phase:7s} z={pos[2]:.3f} m  off by {100 * err:5.1f} cm  tilt {tilt:4.1f} deg  "
@@ -587,6 +615,9 @@ def main():
         if log_file is not None:
             log_file.close()
         print(f"\nMotors stopped: {stop_reason}")
+        ui(end={"reason": stop_reason, "log": str(log_path), "flew": motors_on})
+        (flight_dir / f"{stamp}_{tag}_result.json").write_text(json.dumps(
+            {"stop_reason": stop_reason, "motors_started": motors_on}, indent=2))
         try:
             radio.close()
         finally:

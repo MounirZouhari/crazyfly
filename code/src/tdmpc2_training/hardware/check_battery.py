@@ -39,6 +39,6 @@ elif v >= 3.85:
 elif v >= 3.75:
     verdict = "low: one short flight at most, then charge"
 else:
-    verdict = "too low: charge or swap it (the flight script refuses below 3.75 V)"
+    verdict = "too low: charge or swap it"
 print(f"Battery: {v:.2f} V  ->  {verdict}")
 print("(Full = 4.2 V, empty = about 3.0 V. Read it with the motors off; it drops while flying.)")
