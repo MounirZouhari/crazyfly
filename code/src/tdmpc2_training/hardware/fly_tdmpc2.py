@@ -67,6 +67,17 @@ DT = 0.02               # 50 Hz, as in training
 # ----------------------------------------------------------------------------------------------------------
 # Inputs: OptiTrack pose and radio gyro
 # ----------------------------------------------------------------------------------------------------------
+def side_off(pos, goal, seg_from=None):
+    """Sideways distance (m) from the target point, or in jump mode from the straight segment it jumped along."""
+    p, b = np.asarray(pos[:2], float), np.asarray(goal[:2], float)
+    if seg_from is None:
+        return float(np.linalg.norm(p - b))
+    a_ = np.asarray(seg_from[:2], float)
+    ab = b - a_
+    u = 0.0 if ab @ ab < 1e-12 else float(np.clip((p - a_) @ ab / (ab @ ab), 0.0, 1.0))
+    return float(np.linalg.norm(p - (a_ + u * ab)))
+
+
 class Mocap:
     """Latest OptiTrack pose in the Z-up frame (metres, floor = 0), with a velocity estimate."""
 
@@ -392,7 +403,9 @@ def parse_args():
                         '(x y z, z up), e.g. "0.5,0,0  0.5,0.5,0.3  0,0,0". The target point glides to each at '
                         '--waypoint-speed, holds --waypoint-hold s, then goes on; after the last one it returns '
                         'over the take-off spot and lands. Within --follow-radius (x, y) and --follow-min-z.')
-    p.add_argument("--waypoint-speed", type=float, default=0.3, help="glide speed between waypoints (m/s)")
+    p.add_argument("--waypoint-speed", type=float, default=0.3,
+                   help="glide speed of the target point between waypoints (m/s); 0 = jump: the target point "
+                        "moves to the next waypoint at once and the model chooses how fast to fly there")
     p.add_argument("--waypoint-hold", type=float, default=3.0, help="seconds to hold at each waypoint")
     p.add_argument("--ui", action="store_true", help="also print '@UI {json}' progress lines (for flight_ui.py)")
     return p.parse_args()
@@ -481,6 +494,9 @@ def main():
     flight_dir = REPO / "outputs/flights"
     flight_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    while any(flight_dir.glob(f"{stamp}_*")):          # another run started this same second
+        time.sleep(1.0)
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     tag = "sim" if a.sim_test else ("dry" if a.dry_run else "flight")
     log_path = flight_dir / f"{stamp}_{tag}_{run_dir.name}_{a.mode}_{a.command}.csv"
     (flight_dir / f"{stamp}_{tag}_settings.json").write_text(json.dumps(
@@ -579,6 +595,8 @@ def main():
         goal_acc = np.zeros(3)                                 # for models trained with target_acc_obs
         follow_start, return_start, lost_warned = None, None, False
         wp_index, wp_reached = 0, None      # waypoint mode: current waypoint, time the point reached it
+        jump = bool(waypoints) and a.waypoint_speed <= 0
+        seg_from = None                     # jump mode: where the target point jumped from (safety corridor)
         rest_attitude = R.from_quat(q)   # take-off holds this attitude (the table may tilt ~2 deg)
         agree = np.zeros((3, 3))   # per axis: sum gyro*mocap, sum gyro^2, sum mocap^2 (steps with rotation)
         agree_n = np.zeros(3, dtype=int)
@@ -621,7 +639,7 @@ def main():
                     print(f"t={t:5.2f}s time is up: back over the take-off spot, then landing")
                 else:
                     phase, land_start = "land", t
-            if phase == "return" and np.linalg.norm(goal - np.array([hover[0], hover[1], a.hold_height])) < 0.01:
+            if phase == "return" and np.linalg.norm((pos if jump else goal) - np.array([hover[0], hover[1], a.hold_height])) < (0.05 if jump else 0.01):
                 phase, land_start = "land", t
             target_z = a.hold_height
             if phase == "hover":
@@ -631,7 +649,7 @@ def main():
             if phase in ("follow", "return", "path"):
                 if phase == "path":
                     want = np.array([hover[0], hover[1], a.hold_height]) + waypoints[wp_index]
-                    if np.linalg.norm(goal - want) < 0.005:
+                    if (np.linalg.norm(pos - want) < 0.05) if jump else (np.linalg.norm(goal - want) < 0.005):
                         wp_reached = t if wp_reached is None else wp_reached
                         if t - wp_reached >= a.waypoint_hold:
                             wp_index, wp_reached = wp_index + 1, None
@@ -657,6 +675,9 @@ def main():
                     want[2] = np.clip(want[2], a.follow_min_z, a.max_height - 0.3)
                 else:
                     want = np.array([hover[0], hover[1], a.hold_height])
+                if jump and np.linalg.norm(want - goal) > 1e-9:
+                    seg_from = goal.copy()       # the target point jumps; the model picks its own speed
+                    goal = want.copy()
                 step_vec = want - goal
                 max_step = (a.waypoint_speed if waypoints else a.follow_speed) * DT
                 if np.linalg.norm(step_vec) > max_step:
@@ -688,8 +709,10 @@ def main():
                                "if x and y are both opposite)")
             elif tilt > a.max_tilt:
                 stop_reason = f"tilt {tilt:.0f} deg"
-            elif np.linalg.norm(pos[:2] - goal[:2]) > a.bound:
-                stop_reason = f"{np.linalg.norm(pos[:2] - goal[:2]):.2f} m sideways from the target point"
+            elif side_off(pos, goal, seg_from if jump else None) > a.bound:
+                stop_reason = f"{side_off(pos, goal, seg_from if jump else None):.2f} m sideways from the target point"
+                if jump:
+                    stop_reason += " (or from the straight line it jumped along)"
             elif pos[2] > a.max_height:
                 stop_reason = f"height {pos[2]:.2f} m"
             elif use_planner and not a.allow_battery and not a.sim_test and step_count % 25 == 0 and on_battery():
@@ -833,7 +856,13 @@ def main():
                 at = np.array([d.target_x.iloc[0], d.target_y.iloc[0], a.hold_height]) + w
                 near = path[still & (np.hypot(path.target_x - at[0], path.target_y - at[1]) < 0.005)
                             & ((path.target_z - at[2]).abs() < 0.005)]
-                near = near[near.t > near.t.min() + 1.0] if len(near) else near
+                if jump and len(near):   # the drone flies there on its own: judge the hold (last part) only
+                    print(f"  waypoint {k + 1}: reached in {near.t.max() - near.t.min() - a.waypoint_hold:.2f} s, "
+                          f"peak speed {np.hypot(np.hypot(near.vx, near.vy), near.vz).max():.2f} m/s, "
+                          f"max tilt {near.tilt_deg.max():.0f} deg")
+                    near = near[near.t > near.t.max() - a.waypoint_hold + 0.5]
+                else:
+                    near = near[near.t > near.t.min() + 1.0] if len(near) else near
                 holds.append(100 * near.err_m.median() if len(near) else float("nan"))
                 print(f"  waypoint {k + 1} {w.tolist()}: off by {holds[-1]:.1f} cm median while holding")
             if len(glide):

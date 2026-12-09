@@ -207,7 +207,7 @@
         <div class="grid2">
           <div class="num"><label>Max tilt (deg)</label><input type="number" id="max_tilt" min="20" max="70" step="1"></div>
           <div class="num"><label>Max sideways (m)</label><input type="number" id="bound" min="0.2" max="2" step="0.05"></div>
-          <div class="num"><label>Max height (m)</label><input type="number" id="max_height" min="1" max="2.5" step="0.05"></div>
+          <div class="num"><label>Max height (m)</label><input type="number" id="max_height" min="1" max="3.5" step="0.05"></div>
         </div>
       </details>
       <details id="followBox">
@@ -218,7 +218,7 @@
           <div class="num"><label>Object's rigid body ID</label><input type="number" id="follow_id" min="1" step="1"></div>
           <div class="num"><label>Fly this high above it (m)</label><input type="number" id="follow_dz" min="0.2" max="1.2" step="0.05"></div>
           <div class="num"><label>Max target speed (m/s)</label><input type="number" id="follow_speed" min="0.1" max="1.0" step="0.05"></div>
-          <div class="num"><label>Stay within (m of take-off spot)</label><input type="number" id="follow_radius" min="0.2" max="1.5" step="0.05"></div>
+          <div class="num"><label>Stay within (m of take-off spot)</label><input type="number" id="follow_radius" min="0.2" max="3.0" step="0.05"></div>
           <div class="num"><label>Aim behind (−) / ahead (+) of it (ms)</label><input type="number" id="follow_lead_ms" min="-200" max="200" step="10"></div>
           <div class="num"><label>Simulation: object moves</label><select id="sim_follow"><option value="circle">in a circle</option><option value="line">back and forth</option><option value="random">randomly</option><option value="still">not at all</option></select></div>
           <div class="num"><label>Simulation: object speed (m/s)</label><input type="number" id="sim_follow_speed" min="0.1" max="1.0" step="0.05"></div>
@@ -230,10 +230,10 @@
         <label class="confirm"><input type="checkbox" id="path"> After the climb, fly through these points</label>
         <div class="num"><label>Waypoints: x,y,z offsets from the hover point in metres (z up), separated by spaces</label><input type="text" id="waypoints" style="width:100%"></div>
         <div class="grid2">
-          <div class="num"><label>Glide speed (m/s)</label><input type="number" id="waypoint_speed" min="0.05" max="0.6" step="0.05"></div>
+          <div class="num"><label>Glide speed (m/s) · 0 = jump: the model picks its own speed</label><input type="number" id="waypoint_speed" min="0" max="1.0" step="0.05"></div>
           <div class="num"><label>Hold at each point (s)</label><input type="number" id="waypoint_hold" min="0" max="20" step="0.5"></div>
         </div>
-        <div class="hint">The point the model flies to glides to each waypoint, holds, then goes on; after the last one it returns over the take-off spot and lands. Waypoints must stay within the “Stay within” circle of the Follow settings (1 m) and between 0.6 m and 0.3 m under the max height. Example: <code>0.5,0,0 0.5,0.5,0.2 0,0,0</code>. Turns off Follow. Try it in Simulation first.</div>
+        <div class="hint">The point the model flies to glides to each waypoint, holds, then goes on; after the last one it returns over the take-off spot and lands. Waypoints must stay within the “Stay within” circle of the Follow settings and between 0.6 m and 0.3 m under the max height (Safety). Check the room and camera coverage before raising either. Example: <code>0.5,0,0 0.5,0.5,0.2 0,0,0</code>. Turns off Follow. Try it in Simulation first.</div>
       </details>
       <details>
         <summary>Connection (OptiTrack + radio)</summary>
@@ -433,7 +433,8 @@ function pathTime() {   // 2 s hover, then glides + holds, then the glide home
   let at = [0, 0, 0], t = 2;
   for (const w of [...pathPoints(), [0, 0, 0]]) {
     if (w.length !== 3 || w.some(isNaN)) continue;
-    t += Math.hypot(w[0] - at[0], w[1] - at[1], w[2] - at[2]) / Math.max(+S.waypoint_speed, 0.05) + 0.5;
+    const dist = Math.hypot(w[0] - at[0], w[1] - at[1], w[2] - at[2]);
+    t += (+S.waypoint_speed > 0 ? dist / +S.waypoint_speed : 1.5 * dist + 1) + 0.5;
     at = w;
   }
   return t + pathPoints().length * +S.waypoint_hold;
