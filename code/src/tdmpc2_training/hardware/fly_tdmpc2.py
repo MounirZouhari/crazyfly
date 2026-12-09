@@ -387,6 +387,13 @@ def parse_args():
     p.add_argument("--sim-follow", default="circle", choices=["still", "line", "circle", "random"],
                    help="--sim-test with --follow-rb-id: how the simulated object moves")
     p.add_argument("--sim-follow-speed", type=float, default=0.5, help="--sim-test: object speed (m/s)")
+    p.add_argument("--waypoints", type=str, default=None,
+                   help='fly a path after the climb: offsets from the hover point in metres, floor frame '
+                        '(x y z, z up), e.g. "0.5,0,0  0.5,0.5,0.3  0,0,0". The target point glides to each at '
+                        '--waypoint-speed, holds --waypoint-hold s, then goes on; after the last one it returns '
+                        'over the take-off spot and lands. Within --follow-radius (x, y) and --follow-min-z.')
+    p.add_argument("--waypoint-speed", type=float, default=0.3, help="glide speed between waypoints (m/s)")
+    p.add_argument("--waypoint-hold", type=float, default=3.0, help="seconds to hold at each waypoint")
     p.add_argument("--ui", action="store_true", help="also print '@UI {json}' progress lines (for flight_ui.py)")
     return p.parse_args()
 
@@ -453,6 +460,23 @@ def main():
               "outside its training. Use a w9_follow model for --follow-rb-id.")
     if a.nose_flip:
         mocap.body_fix = R.from_euler("z", 180, degrees=True)
+    waypoints = []
+    if a.waypoints:
+        if follow is not None:
+            sys.exit("Use either --follow-rb-id or --waypoints, not both.")
+        try:
+            waypoints = [np.array([float(v) for v in w.split(",")]) for w in a.waypoints.replace(";", " ").split()]
+            assert waypoints and all(w.shape == (3,) for w in waypoints)
+        except (ValueError, AssertionError):
+            sys.exit(f'--waypoints "{a.waypoints}": write x,y,z offsets separated by spaces, e.g. "0.5,0,0 0,0,0".')
+        for w in waypoints:
+            if np.hypot(w[0], w[1]) > a.follow_radius:
+                sys.exit(f"Waypoint {w.tolist()} is more than --follow-radius {a.follow_radius} m sideways.")
+            if not (a.follow_min_z <= a.hold_height + w[2] <= a.max_height - 0.3):
+                sys.exit(f"Waypoint {w.tolist()} puts the drone at {a.hold_height + w[2]:.2f} m: keep it between "
+                         f"{a.follow_min_z} and {a.max_height - 0.3:.1f} m above the floor.")
+        print(f"Path: {len(waypoints)} waypoints at {a.waypoint_speed} m/s, {a.waypoint_hold} s at each: "
+              + "  ".join(",".join(f"{v:+.2f}" for v in w) for w in waypoints))
 
     flight_dir = REPO / "outputs/flights"
     flight_dir.mkdir(parents=True, exist_ok=True)
@@ -554,6 +578,7 @@ def main():
         goal_vel = np.zeros(3)
         goal_acc = np.zeros(3)                                 # for models trained with target_acc_obs
         follow_start, return_start, lost_warned = None, None, False
+        wp_index, wp_reached = 0, None      # waypoint mode: current waypoint, time the point reached it
         rest_attitude = R.from_quat(q)   # take-off holds this attitude (the table may tilt ~2 deg)
         agree = np.zeros((3, 3))   # per axis: sum gyro*mocap, sum gyro^2, sum mocap^2 (steps with rotation)
         agree_n = np.zeros(3, dtype=int)
@@ -586,6 +611,10 @@ def main():
                     and climb_from + a.climb_speed * (t - hover_start) >= a.hold_height):
                 phase, follow_start = "follow", t
                 print(f"t={t:5.2f}s following object {a.follow_rb_id}")
+            if (waypoints and phase == "hover" and t - hover_start >= a.follow_after
+                    and climb_from + a.climb_speed * (t - hover_start) >= a.hold_height):
+                phase, follow_start = "path", t
+                print(f"t={t:5.2f}s path: waypoint 1 of {len(waypoints)}")
             if phase in ("hover", "follow") and t - hover_start >= a.duration:
                 if phase == "follow":
                     phase, return_start = "return", t
@@ -599,8 +628,21 @@ def main():
                 target_z = min(a.hold_height, climb_from + a.climb_speed * (t - hover_start))
             if phase == "land":
                 target_z = max(rest_z, a.hold_height - a.land_speed * (t - land_start))
-            if phase in ("follow", "return"):
-                if phase == "follow":
+            if phase in ("follow", "return", "path"):
+                if phase == "path":
+                    want = np.array([hover[0], hover[1], a.hold_height]) + waypoints[wp_index]
+                    if np.linalg.norm(goal - want) < 0.005:
+                        wp_reached = t if wp_reached is None else wp_reached
+                        if t - wp_reached >= a.waypoint_hold:
+                            wp_index, wp_reached = wp_index + 1, None
+                            if wp_index == len(waypoints):
+                                phase, return_start = "return", t
+                                want = np.array([hover[0], hover[1], a.hold_height])
+                                print(f"t={t:5.2f}s path done: back over the take-off spot, then landing")
+                            else:
+                                want = np.array([hover[0], hover[1], a.hold_height]) + waypoints[wp_index]
+                                print(f"t={t:5.2f}s path: waypoint {wp_index + 1} of {len(waypoints)}")
+                elif phase == "follow":
                     obj_pos, _, _, obj_frozen = follow.read()
                     if obj_frozen > 0.5 and not a.sim_test:   # lost (or perfectly still): hold the point
                         want = goal.copy()
@@ -616,7 +658,7 @@ def main():
                 else:
                     want = np.array([hover[0], hover[1], a.hold_height])
                 step_vec = want - goal
-                max_step = a.follow_speed * DT
+                max_step = (a.waypoint_speed if waypoints else a.follow_speed) * DT
                 if np.linalg.norm(step_vec) > max_step:
                     step_vec *= max_step / np.linalg.norm(step_vec)
                 goal = goal + step_vec
@@ -669,7 +711,7 @@ def main():
                     print(f"   (dry run) would stop the motors: {stop_reason}")
                     last_warning = t
                 stop_reason = None
-                phase = "follow" if phase == "follow" else "hover"
+                phase = phase if phase in ("follow", "path", "return") else "hover"
                 if t >= a.duration:
                     stop_reason = "dry run finished"
                     break
@@ -782,6 +824,22 @@ def main():
                   f"{100 * late.err_m.quantile(0.9):.1f} cm 90th pct; target speed up to {speed.max():.2f} m/s")
             # the plain hover before following is too short for the 5 cm hover check: judge the following
             ok = stop_reason == "landed" and len(late) > 50 and late.err_m.median() < 0.10
+        if waypoints:
+            # per waypoint: the held part (target point still at the waypoint), skipping its first second
+            path = d[d.phase == "path"].copy()
+            still = np.hypot(np.hypot(path.target_vx, path.target_vy), path.target_vz) < 0.01
+            holds, glide = [], path[~still]
+            for k, w in enumerate(waypoints):
+                at = np.array([d.target_x.iloc[0], d.target_y.iloc[0], a.hold_height]) + w
+                near = path[still & (np.hypot(path.target_x - at[0], path.target_y - at[1]) < 0.005)
+                            & ((path.target_z - at[2]).abs() < 0.005)]
+                near = near[near.t > near.t.min() + 1.0] if len(near) else near
+                holds.append(100 * near.err_m.median() if len(near) else float("nan"))
+                print(f"  waypoint {k + 1} {w.tolist()}: off by {holds[-1]:.1f} cm median while holding")
+            if len(glide):
+                print(f"  while gliding: off the moving point by {100 * glide.err_m.median():.1f} cm median, "
+                      f"{100 * glide.err_m.max():.1f} cm max")
+            ok = stop_reason == "landed" and all(h < 5 for h in holds)
         print("  PASS" if ok else "  FAIL")
 
 

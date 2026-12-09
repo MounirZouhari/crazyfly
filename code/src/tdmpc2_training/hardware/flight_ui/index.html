@@ -225,6 +225,16 @@
         </div>
         <div class="hint">The drone hovers first, then flies to the point above the object and chases it at most at the max speed, never leaving the circle around the take-off spot. If the object is lost it holds the last point. At the end it comes back over the take-off spot and lands.</div>
       </details>
+      <details id="pathBox">
+        <summary>Fly a path (waypoints)</summary>
+        <label class="confirm"><input type="checkbox" id="path"> After the climb, fly through these points</label>
+        <div class="num"><label>Waypoints: x,y,z offsets from the hover point in metres (z up), separated by spaces</label><input type="text" id="waypoints" style="width:100%"></div>
+        <div class="grid2">
+          <div class="num"><label>Glide speed (m/s)</label><input type="number" id="waypoint_speed" min="0.05" max="0.6" step="0.05"></div>
+          <div class="num"><label>Hold at each point (s)</label><input type="number" id="waypoint_hold" min="0" max="20" step="0.5"></div>
+        </div>
+        <div class="hint">The point the model flies to glides to each waypoint, holds, then goes on; after the last one it returns over the take-off spot and lands. Waypoints must stay within the “Stay within” circle of the Follow settings (1 m) and between 0.6 m and 0.3 m under the max height. Example: <code>0.5,0,0 0.5,0.5,0.2 0,0,0</code>. Turns off Follow. Try it in Simulation first.</div>
+      </details>
       <details>
         <summary>Connection (OptiTrack + radio)</summary>
         <div class="grid2">
@@ -386,6 +396,7 @@ const DEFAULTS = {
   max_tilt: 50, bound: 0.8, max_height: 1.8,
   follow: false, follow_id: 90, follow_dz: 0.5, follow_speed: 0.8, follow_radius: 1.0, follow_lead_ms: 0,
   sim_follow: "circle", sim_follow_speed: 0.5,
+  path: false, waypoints: "0.5,0,0  0.5,0.5,0.2  0,0,0", waypoint_speed: 0.3, waypoint_hold: 3,
   rb_id: 86, server: "192.168.50.160", client: "192.168.50.192", uri: "radio://0/80/2M/E7E7E7E703", nose_flip: false,
 };
 const FIRST_SUCCESS = { model: "medium", mode: "small_planner", command: "averaged", hover_pct: 62, max_pct: 85,
@@ -394,8 +405,9 @@ let S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("crazyfly-settings") |
 
 const NUM_FIELDS = ["hold_height", "hover_time", "hover_pct", "max_pct", "climb_speed", "land_speed", "table_height",
                     "max_tilt", "bound", "max_height", "rb_id",
-                    "follow_id", "follow_dz", "follow_speed", "follow_radius", "follow_lead_ms", "sim_follow_speed"];
-const TEXT_FIELDS = ["server", "client", "uri", "command", "sim_follow"];
+                    "follow_id", "follow_dz", "follow_speed", "follow_radius", "follow_lead_ms", "sim_follow_speed",
+                    "waypoint_speed", "waypoint_hold"];
+const TEXT_FIELDS = ["server", "client", "uri", "command", "sim_follow", "waypoints"];
 
 function save() { localStorage.setItem("crazyfly-settings", JSON.stringify(S)); }
 function renderSettings() {
@@ -403,6 +415,7 @@ function renderSettings() {
   for (const k of TEXT_FIELDS) $(k).value = S[k];
   $("nose_flip").checked = !!S.nose_flip;
   $("follow").checked = !!S.follow;
+  $("path").checked = !!S.path;
   $("followModelHint").style.display = S.follow && !/^(follow|mix)/.test(String(S.model)) ? "" : "none";
   for (const [seg, key] of [["segModel", "model"], ["segMode", "mode"]])
     for (const b of $(seg).querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === S[key]);
@@ -413,15 +426,28 @@ function renderSettings() {
   renderTimeline();
   renderPowerWarning();
 }
+function pathPoints() {
+  return String(S.waypoints || "").replace(/;/g, " ").trim().split(/\s+/).filter(Boolean).map((w) => w.split(",").map(Number));
+}
+function pathTime() {   // 2 s hover, then glides + holds, then the glide home
+  let at = [0, 0, 0], t = 2;
+  for (const w of [...pathPoints(), [0, 0, 0]]) {
+    if (w.length !== 3 || w.some(isNaN)) continue;
+    t += Math.hypot(w[0] - at[0], w[1] - at[1], w[2] - at[2]) / Math.max(+S.waypoint_speed, 0.05) + 0.5;
+    at = w;
+  }
+  return t + pathPoints().length * +S.waypoint_hold;
+}
 function plan() {
   const takeoff = 0.7;
   const climb = Math.max(0, S.hold_height - (S.table_height + 0.08)) / Math.max(S.climb_speed, 0.05);
   const land = Math.max(0, S.hold_height - S.table_height) / Math.max(S.land_speed, 0.05);
-  return { takeoff, climb, hover: +S.hover_time, land, total: takeoff + climb + +S.hover_time + land };
+  const hover = S.path ? pathTime() : +S.hover_time;
+  return { takeoff, climb, hover, land, total: takeoff + climb + hover + land };
 }
 function renderTimeline() {
   const p = plan();
-  const parts = [["Take-off", p.takeoff, "#8b98a8"], ["Climb", p.climb, "#a78bfa"], [S.follow ? "Hover + follow" : "Hover", p.hover, "#58c4dc"], ["Landing", p.land, "#3fb950"]];
+  const parts = [["Take-off", p.takeoff, "#8b98a8"], ["Climb", p.climb, "#a78bfa"], [S.follow ? "Hover + follow" : S.path ? "Hover + path" : "Hover", p.hover, "#58c4dc"], ["Landing", p.land, "#3fb950"]];
   $("tlTotal").textContent = `≈ ${p.total.toFixed(1)} s in the air`;
   $("tlBar").innerHTML = parts.map(([, s, c]) => `<div style="flex:${s};background:${c}"></div>`).join("");
   $("tlLegend").innerHTML = parts.map(([n, s, c]) => `<span><i style="background:${c}"></i>${n} ${s.toFixed(1)} s</span>`).join("");
@@ -429,7 +455,8 @@ function renderTimeline() {
 for (const k of NUM_FIELDS) $(k).addEventListener("input", (e) => { S[k] = parseFloat(e.target.value); save(); renderSettings(); });
 for (const k of TEXT_FIELDS) $(k).addEventListener("input", (e) => { S[k] = e.target.value.trim(); save(); });
 $("nose_flip").addEventListener("change", (e) => { S.nose_flip = e.target.checked; save(); });
-$("follow").addEventListener("change", (e) => { S.follow = e.target.checked; save(); renderSettings(); });
+$("follow").addEventListener("change", (e) => { S.follow = e.target.checked; if (S.follow) S.path = false; save(); renderSettings(); });
+$("path").addEventListener("change", (e) => { S.path = e.target.checked; if (S.path) S.follow = false; save(); renderSettings(); });
 for (const [seg, key] of [["segModel", "model"], ["segMode", "mode"]])
   $(seg).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S[key] = b.dataset.v; save(); renderSettings(); });
 $("presetFirst").addEventListener("click", (e) => { e.preventDefault(); S = { ...S, ...FIRST_SUCCESS }; save(); renderSettings(); });

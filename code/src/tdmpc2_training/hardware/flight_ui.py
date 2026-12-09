@@ -276,6 +276,10 @@ def build_args(s, kind):
         if kind == "sim":
             args += ["--sim-follow", s.get("sim_follow", "circle"),
                      "--sim-follow-speed", str(float(s.get("sim_follow_speed", 0.5)))]
+    elif s.get("path") and str(s.get("waypoints", "")).strip():
+        args += ["--waypoints", str(s["waypoints"]), "--waypoint-speed", str(float(s.get("waypoint_speed", 0.3))),
+                 "--waypoint-hold", str(float(s.get("waypoint_hold", 3.0))),
+                 "--follow-radius", str(float(s.get("follow_radius", 1.0)))]
     if kind == "sim":
         args += ["--sim-test", "--yes", "--allow-battery"]
     else:
