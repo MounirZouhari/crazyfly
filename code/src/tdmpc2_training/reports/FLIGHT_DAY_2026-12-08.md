@@ -90,7 +90,8 @@ same second, overwrote each other's logs; this is fixed (§4).
 
 ### 3.1 Delay-trained models on the real drone
 
-- **delay4 is the hover model to use.** 1.3 cm median with the small planner. The thrust command
+- **delay4 is the hover model to use.** 1.3 cm median with the small planner, and 0.9–1.6 cm while
+  holding waypoints in two more flights (the 22:34 hover gave 5.0 cm on a nearly empty battery). The thrust command
   varies smoothly around 66 % instead of switching between 0 % and max (figure 1).
 - **The planner removes a steady offset.** Without it, delay4 is equally stable but 3.8 cm too high.
 - **delay8** (trained for up to 8 steps of delay) is worse without the planner (11.9 cm, wobbling).
@@ -235,8 +236,10 @@ fence (unless set to 0).
 
 ## 5. Next steps
 
-1. **Repeat the main comparison.** Fly delay4 and the old model 3–5 times each with identical settings.
-   Today's 1.3 vs 8.8 cm is one flight each.
+1. **Repeat the old model.** delay4 with the small planner flew well four times today: hover 1.3 cm,
+   gliding path 1.6 cm, jump 0.9 cm, and a short hover at 5.0 cm on a battery at 2.89 V. The old model
+   flew only once with the same settings (8.8 cm). Two or three more old-model flights would make the
+   comparison solid.
 2. **Bigger jumps on the real drone** (0.8 m, 1 m diagonal), with max thrust 95 % and a fresh battery.
    Watch for height loss during the move.
 3. **Follow with delay4 vs follow4** at 0.3–0.5 m/s, staying inside camera coverage.
