@@ -265,7 +265,7 @@ def build_args(s, kind):
             "--hover-pct", str(float(s["hover_pct"])), "--max-pct", str(float(s["max_pct"])),
             "--hold-height", str(hold), "--duration", f"{duration:.2f}", "--climb-speed", str(climb),
             "--land-speed", str(float(s.get("land_speed", 0.25))), "--table-height", str(table),
-            "--max-tilt", str(float(s.get("max_tilt", 50))), "--bound", str(float(s.get("bound", 0.8))),
+            "--max-tilt", str(float(s.get("max_tilt", 50))), "--bound", str(float(s.get("bound", 0))), "--fence", str(float(s.get("fence", 2.0))),
             "--max-height", str(float(s.get("max_height", 1.8)))]
     if s.get("follow"):
         args += ["--follow-rb-id", str(int(s.get("follow_id", 90))),

@@ -365,7 +365,10 @@ def parse_args():
                         "Too low = does not lift; too high = climbs. Change by 2 at a time.")
     p.add_argument("--max-pct", type=float, default=85.0, help="never send more thrust %% than this")
     p.add_argument("--max-tilt", type=float, default=50.0, help="stop motors above this tilt (deg)")
-    p.add_argument("--bound", type=float, default=0.8, help="stop motors this far sideways from the hover point (m)")
+    p.add_argument("--bound", type=float, default=0.8,
+                   help="stop motors this far sideways from the target point (m); 0 = off (lagging behind is allowed)")
+    p.add_argument("--fence", type=float, default=2.0,
+                   help="stop motors if the drone gets this far sideways from the take-off spot (m); 0 = off")
     p.add_argument("--max-height", type=float, default=1.8, help="stop motors above this height (m)")
     p.add_argument("--takeoff-height", type=float, default=0.08,
                    help="a simple level take-off lifts the drone this far off the table before the model takes over (m)")
@@ -709,7 +712,9 @@ def main():
                                "if x and y are both opposite)")
             elif tilt > a.max_tilt:
                 stop_reason = f"tilt {tilt:.0f} deg"
-            elif side_off(pos, goal, seg_from if jump else None) > a.bound:
+            elif a.fence > 0 and np.linalg.norm(pos[:2] - hover[:2]) > a.fence:
+                stop_reason = f"left the fence: {np.linalg.norm(pos[:2] - hover[:2]):.2f} m from the take-off spot (fence {a.fence} m)"
+            elif a.bound > 0 and side_off(pos, goal, seg_from if jump else None) > a.bound:
                 stop_reason = f"{side_off(pos, goal, seg_from if jump else None):.2f} m sideways from the target point"
                 if jump:
                     stop_reason += " (or from the straight line it jumped along)"

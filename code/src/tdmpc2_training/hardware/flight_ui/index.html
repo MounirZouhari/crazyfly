@@ -206,7 +206,8 @@
         <h3>Safety stops</h3>
         <div class="grid2">
           <div class="num"><label>Max tilt (deg)</label><input type="number" id="max_tilt" min="20" max="70" step="1"></div>
-          <div class="num"><label>Max sideways (m)</label><input type="number" id="bound" min="0.2" max="2" step="0.05"></div>
+          <div class="num"><label>Stop if this far from the dot (m) · 0 = off</label><input type="number" id="bound" min="0" max="2" step="0.05"></div>
+          <div class="num"><label>Fence: stop if this far from the take-off spot (m) · 0 = off</label><input type="number" id="fence" min="0" max="5" step="0.1"></div>
           <div class="num"><label>Max height (m)</label><input type="number" id="max_height" min="1" max="3.5" step="0.05"></div>
         </div>
       </details>
@@ -217,7 +218,7 @@
         <div class="grid2">
           <div class="num"><label>Object's rigid body ID</label><input type="number" id="follow_id" min="1" step="1"></div>
           <div class="num"><label>Fly this high above it (m)</label><input type="number" id="follow_dz" min="0.2" max="1.2" step="0.05"></div>
-          <div class="num"><label>Max target speed (m/s)</label><input type="number" id="follow_speed" min="0.1" max="1.0" step="0.05"></div>
+          <div class="num"><label>Max target speed (m/s)</label><input type="number" id="follow_speed" min="0.1" max="1.5" step="0.05"></div>
           <div class="num"><label>Stay within (m of take-off spot)</label><input type="number" id="follow_radius" min="0.2" max="3.0" step="0.05"></div>
           <div class="num"><label>Aim behind (−) / ahead (+) of it (ms)</label><input type="number" id="follow_lead_ms" min="-200" max="200" step="10"></div>
           <div class="num"><label>Simulation: object moves</label><select id="sim_follow"><option value="circle">in a circle</option><option value="line">back and forth</option><option value="random">randomly</option><option value="still">not at all</option></select></div>
@@ -393,7 +394,7 @@ const DEFAULTS = {
   model: "medium", mode: "small_planner", command: "averaged",
   hold_height: 1.3, hover_time: 8, hover_pct: 62, max_pct: 85,
   climb_speed: 0.3, land_speed: 0.25, table_height: 0.72,
-  max_tilt: 50, bound: 0.8, max_height: 1.8,
+  max_tilt: 50, bound: 0, fence: 2.0, max_height: 3.0,
   follow: false, follow_id: 90, follow_dz: 0.5, follow_speed: 0.8, follow_radius: 1.0, follow_lead_ms: 0,
   sim_follow: "circle", sim_follow_speed: 0.5,
   path: false, waypoints: "0.5,0,0  0.5,0.5,0.2  0,0,0", waypoint_speed: 0.3, waypoint_hold: 3,
@@ -402,9 +403,11 @@ const DEFAULTS = {
 const FIRST_SUCCESS = { model: "medium", mode: "small_planner", command: "averaged", hover_pct: 62, max_pct: 85,
   hold_height: 1.3, hover_time: 8, nose_flip: false, follow: false };
 let S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("crazyfly-settings") || "{}") };
+if (+S.max_height === 1.8) S.max_height = 3.0;   // Dec 8: nets above and below, ceiling raised to 3 m
+if (!("fence" in JSON.parse(localStorage.getItem("crazyfly-settings") || "{}"))) S.bound = 0;   // Dec 8: the dot-distance stop is off by default; the fence replaces it
 
 const NUM_FIELDS = ["hold_height", "hover_time", "hover_pct", "max_pct", "climb_speed", "land_speed", "table_height",
-                    "max_tilt", "bound", "max_height", "rb_id",
+                    "max_tilt", "bound", "fence", "max_height", "rb_id",
                     "follow_id", "follow_dz", "follow_speed", "follow_radius", "follow_lead_ms", "sim_follow_speed",
                     "waypoint_speed", "waypoint_hold"];
 const TEXT_FIELDS = ["server", "client", "uri", "command", "sim_follow", "waypoints"];
@@ -731,7 +734,7 @@ function drawTop() {
   const [ctx, w, h] = fitCanvas($("cvTop"));
   ctx.clearRect(0, 0, w, h);
   const following = tel.some((r) => r.phase === "follow") || (!tel.length && S.follow);
-  const bound = following ? +S.follow_radius + 0.3 : (startInfo ? startInfo.bound : S.bound), cx = w / 2, cy = h / 2, sc = (Math.min(w, h) / 2 - 16) / (bound * 1.1);
+  const bound = following ? +S.follow_radius + 0.3 : ((startInfo ? startInfo.bound : S.bound) || +S.fence || 1), cx = w / 2, cy = h / 2, sc = (Math.min(w, h) / 2 - 16) / (bound * 1.1);
   ctx.strokeStyle = "#1f2731"; ctx.lineWidth = 1;
   for (let r = 0.2; r < bound; r += 0.2) { ctx.beginPath(); ctx.arc(cx, cy, r * sc, 0, 7); ctx.stroke(); }
   ctx.strokeStyle = "rgba(248,81,73,.6)"; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(cx, cy, bound * sc, 0, 7); ctx.stroke(); ctx.setLineDash([]);
