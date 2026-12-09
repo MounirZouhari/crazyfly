@@ -1,8 +1,13 @@
 # Flight day: TD-MPC2 on the real Crazyflie with OptiTrack
 
 Script: `fly_tdmpc2.py` (this folder). Models: `outputs/flight_pack/models/`
-- `medium_w256_seed04`: first choice, with the small planner (about 13 ms per decision).
-- `small_w128_seed03`: backup, faster (about 6 ms).
+- **`delay4_w256_seed03`: first choice since Dec 8** (trained with the real delay), small planner,
+  about 11-13 ms per decision. Hovered at 1.3 cm on the real drone; also the model for paths.
+- `follow4_w256_seed04`: following a moving object (better than delay4 only at about 1 m/s).
+- `delay8_w256_seed09`: backup for larger delays (slower to react).
+- `medium_w256_seed04`, `small_w128_seed03`: the Dec 7 models (oscillate on the real drone).
+
+Lab reports: `reports/FLIGHT_DAY_2026-12-07.md`, `reports/FLIGHT_DAY_2026-12-08.md`.
 
 Run everything from the repo root with `.venv/bin/python`.
 
@@ -30,9 +35,13 @@ It runs the same fly_tdmpc2.py (with --ui), so all its safety stops apply.
 
 1. Motive PC: cameras on, red USB key in, open Motive. Join Wi-Fi **TP-Link** on both computers.
    Run `ip -4 addr` on the laptop to read its TP-Link IP.
-2. Motive → View → Data Streaming: Broadcast on, Local Interface = Motive's TP-Link IP,
-   Transmission Type = **Unicast**, up axis stays **Y-up**.
-3. Drone flat on the table, **nose along Motive +X** (red axis). Select its markers →
+2. Motive → View → Data Streaming (Motive 3: Edit → Settings → Streaming): Broadcast on,
+   **Local Interface = Motive's TP-Link IP (192.168.50.x), not `loopback`** (Dec 8: loopback = no data
+   reaches the laptop), Transmission Type = **Unicast**, up axis stays **Y-up**.
+   The TP-Link Wi-Fi has no internet; the laptop may switch back to eduroam on its own.
+3. Markers in a clearly **asymmetric** pattern, stuck down firmly (a symmetric pattern lets Motive
+   match them the wrong way round after a loss: wrong yaw/tilt, false 140° tilt on Dec 8).
+   Drone flat on the table, **nose along Motive +X** (red axis). Select its markers →
    Rigid Body → Create from Selected Markers. Write down its **Streaming ID**.
    Pick the drone up: the axes must move with it.
 4. Check the stream: `cd ~/NatNetSDK/Samples/PythonClient && python PythonSample.py`
@@ -85,10 +94,28 @@ and a `_settings.json`. Nothing is overwritten.
 So: the averaged plan (`--command averaged`, the default) is as precise and far smoother, and a
 thrust guess off by about 10% still hovers in simulation.
 
+## Paths and following (added Dec 8)
+
+- **Fly a path** (flight deck box, or `--waypoints "0.5,0,0  0,0,0"`): offsets in metres from the hover
+  point, x,y,z with z up. **Glide speed 0 = jump**: the target point jumps to each waypoint and the
+  model picks its own speed (0.5 m in about 1 s on the real drone, held within 1 cm). Glide speed > 0:
+  the target point moves at that speed. Start with 0.5 m jumps, then 0.8 m, then 1 m.
+- **Follow an object** (flight deck box, or `--follow-rb-id 90`): the target point sits 0.5 m above
+  the object and moves toward it at most at "max target speed" (up to 1.5 m/s; about 1 m/s is the
+  practical limit). This limit only smooths jerks; the drone flies faster on its own if needed.
+  "Stay within" = circle the target point stays in (0 = no circle, fence only). Move the object
+  smoothly, no sharp U-turns, inside the camera coverage. Check the object with
+  `show_pose.py --mocap-rb-id 90` (x y z must move, tracked about 100 %).
+- **Map the camera coverage first** with the live check (carry the drone by hand): the corner around
+  y = -2.1 to -2.6 lost the drone three times on Dec 8.
+
 ## What stops the motors at once
 
-Ctrl+C; tilt > 50°; > 0.8 m sideways from the hover point; > 1.8 m high; OptiTrack pose frozen
-for 0.25 s (body lost); no gyro over the radio for 0.25 s; 10 late decisions in a row.
+Ctrl+C; tilt > 50° (max tilt); higher than the max height (flight deck default 3 m, Dec 8 set to 2 m);
+farther than the **fence** from the take-off spot (default 2 m, 0 = off); farther than "stop if this
+far from the dot" from the target point (`--bound`, flight deck default **off** since Dec 8: it cut the
+motors while the drone was recovering); OptiTrack pose frozen for 0.25 s (body lost); no gyro over the
+radio for 0.25 s; 10 late decisions in a row.
 Before take-off it refuses if yaw is more than 15° off +X, tilt > 20°, or the battery is under 3.75 V.
 
 ## Known risks (simulation never covered these)
@@ -96,5 +123,7 @@ Before take-off it refuses if yaw is more than 15° off +X, tilt > 20°, or the 
 - The models never practised taking off from a table (they start in the air), so the first
   half-second may be rough.
 - The thrust % gain (`--hover-pct`) is a guess from the lab's PPO flights; it must be tuned.
-- The real motor delay and OptiTrack latency are unknown; the models were trained with up to
-  one step (20 ms) of delay.
+- (Dec 7) The real delay is about 3 steps beyond the simulator; the wave 9 models (delay4, follow4)
+  are trained for it.
+- (Dec 8) Use max thrust about 95 %: at 85 % the drone sat at the cap up to half the time. A battery
+  that sags to about 3.0 V in flight cannot hold the drone up high, even if it reads over 4 V at rest.

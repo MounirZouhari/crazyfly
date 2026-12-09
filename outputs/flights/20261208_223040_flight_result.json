@@ -1,0 +1,4 @@
+{
+  "stop_reason": "OptiTrack and the drone's gyro turn opposite ways about y: the rigid body is turned relative to the drone (add --nose-flip if x and y are both opposite)",
+  "motors_started": true
+}

@@ -1,0 +1,4 @@
+{
+  "stop_reason": "OptiTrack pose frozen for 0.25 s (drone not tracked)",
+  "motors_started": true
+}

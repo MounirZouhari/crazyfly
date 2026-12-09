@@ -1,0 +1,4 @@
+{
+  "stop_reason": "motors are not spinning (battery voltage did not drop): the drone has locked itself, usually after a crash. Switch it off and on, flat and still, then retry",
+  "motors_started": true
+}
