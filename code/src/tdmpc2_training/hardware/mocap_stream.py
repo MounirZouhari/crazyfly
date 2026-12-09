@@ -167,6 +167,15 @@ class NatNetPoseStream:
         client = self._client
         if client is None:
             return
+        # The SDK's shutdown() only closes its sockets: Motive is never told this client left and keeps it
+        # on its unicast list. Say goodbye first (NAT_DISCONNECT), as OptiTrack's C++ clients do.
+        try:
+            if getattr(client, "command_socket", None) is not None and hasattr(client, "NAT_DISCONNECT"):
+                client.send_request(client.command_socket, client.NAT_DISCONNECT, "",
+                                    (self.server_ip, getattr(client, "command_port", 1510)))
+        except Exception:
+            pass
+
         def stop():
             try:   # no stdout redirect here: it is process-wide and would outlive a stuck thread
                 if hasattr(client, "shutdown"):
