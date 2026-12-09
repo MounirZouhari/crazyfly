@@ -1,7 +1,8 @@
 # Copied from github.com/shazia-dewan/multi-agentCrazyflieLift (commit 7f948d6, Dec 5 2026),
 # code/src/hardware_model_testing/mocap_stream.py, written by the lab's MAPPO team (Shazia Dewan et al.).
 # Changes: start() also works with NatNet SDK 4.3 (run() needs the 'd' thread option);
-# shutdown() gives up after 2 s instead of hanging.
+# shutdown() gives up after 2 s instead of hanging; shutdown() first sends NAT_DISCONNECT so Motive drops
+# this client (the SDK only closes its sockets, leaving a stale unicast client in Motive) (Dec 8 2026).
 
 """NatNet listener thread that stores the latest rigid-body pose."""
 
