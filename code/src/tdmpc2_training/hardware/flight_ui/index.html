@@ -490,7 +490,12 @@ function showPose(p) {
   if (p.missing) {
     $("droneIcon").setAttribute("opacity", ".25");
     $("dialMsg").className = "dial-msg bad";
-    $("dialMsg").textContent = `Motive is not sending rigid body ${p.rb_id}. Is it selected and streaming, with that Streaming ID?`;
+    const seen = p.seen || [];
+    $("dialMsg").textContent = p.bad_client
+      ? `This laptop is not at ${p.client} (its address now: ${(p.laptop_ips || []).join(", ") || "none"}). Join TP-Link, then set Client to the 192.168.50.x address.`
+      : seen.length
+      ? `OptiTrack data arrives, but only for rigid body ID ${seen.join(", ")}, not ${p.rb_id}. Use that ID, or check the drone's Streaming ID in Motive.`
+      : `No OptiTrack data reaches the laptop at all. Check: laptop on TP-Link with IP ${p.client}; Motive PC really at ${p.server} (ipconfig on it); Motive Data Streaming on, Unicast, Local Interface = ${p.server}; drone rigid body ticked in Assets.`;
     return;
   }
   // yaw > 0 = counter-clockwise seen from above; the screen turns clockwise for positive angles

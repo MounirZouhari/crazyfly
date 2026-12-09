@@ -25,6 +25,17 @@ a = p.parse_args()
 
 from mocap_stream import NatNetPoseStream  # noqa: E402
 
+import socket, subprocess, sys  # noqa: E402
+try:  # NatNet exits silently if the client IP is not one of this laptop's addresses
+    socket.socket(socket.AF_INET, socket.SOCK_DGRAM).bind((a.mocap_client, 0))
+except OSError:
+    ips = subprocess.run(["hostname", "-I"], capture_output=True, text=True).stdout.split()
+    msg = {"missing": True, "rb_id": a.mocap_rb_id, "bad_client": True, "client": a.mocap_client,
+           "server": a.mocap_server, "laptop_ips": [i for i in ips if ":" not in i]}
+    print(json.dumps(msg) if a.json else
+          f"This laptop is not at {a.mocap_client}; its addresses: {msg['laptop_ips']}. On TP-Link?", flush=True)
+    sys.exit(1)
+
 stream = NatNetPoseStream(a.mocap_server, a.mocap_client, sdk_dir=a.mocap_sdk_dir)
 stream.start()
 mocap = Mocap(stream, a.mocap_rb_id)
@@ -58,7 +69,9 @@ try:
                 fresh, total, last_print = 0, 0, now
         elif a.json and time.time() - last_print > 1.0:
             last_print = time.time()
-            print(json.dumps({"missing": True, "rb_id": a.mocap_rb_id}), flush=True)
+            seen = sorted({i & 0xFFFF for i in stream.seen_ids()})
+            print(json.dumps({"missing": True, "rb_id": a.mocap_rb_id, "seen": seen,
+                              "server": a.mocap_server, "client": a.mocap_client}), flush=True)
         time.sleep(0.005)
 except KeyboardInterrupt:
     print()
