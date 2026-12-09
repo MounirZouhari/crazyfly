@@ -476,6 +476,11 @@ def main():
               "outside its training. Use a w9_follow model for --follow-rb-id.")
     if a.nose_flip:
         mocap.body_fix = R.from_euler("z", 180, degrees=True)
+    if a.follow_radius <= 0:   # 0 = no circle: the dot may go anywhere inside the fence (0.3 m margin)
+        a.follow_radius = (a.fence - 0.3) if a.fence > 0.3 else float("inf")
+        print(f"No 'stay within' circle: the target point stays within "
+              f"{a.follow_radius:.1f} m of the take-off spot (fence {a.fence} m)" if a.fence > 0.3 else
+              "No 'stay within' circle and no fence: the target point may go anywhere")
     waypoints = []
     if a.waypoints:
         if follow is not None:
