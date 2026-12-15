@@ -1,0 +1,14 @@
+<section id="gap" class="numbered">
+<h2><span class="lbl">The sim-to-real gap,</span> and how the delay closed it</h2>
+<img class="fade" src="/_blob/8ae1c2fac498eda81c6a323a12c5f6dc" alt="Grouped bar chart of hovering error, median distance from the target in centimetres, lower is better. First model, which practised up to 20 ms of delay: 1.1 cm in simulation, 6 to 12.5 cm in simulation with the lab’s 60 to 80 ms delay, and 8.8 cm on the real drone, 8 times worse. Retrained model, which practised up to 80 ms of delay: 1.2 cm in simulation, 1.3 to 1.7 cm with the lab’s delay, and 1.3 cm on the real drone, the same as in simulation. Best simulation model, width 512: 0.9 cm in simulation; not flown, too slow at 70 ms per command." style="width:1664px; height:605px; object-fit:contain">
+<p class="small rise" style="--i:1; margin-top:16px; color:#0F1B2D">Simulation: average over 5 to 11 training runs. Real drone: one flight each.</p>
+<aside>(40 s)
+
+This is the sim-to-real gap.
+
+The first model, left: in simulation it hovered within 1.1 centimetres. On the real drone, 8.8: eight times worse. When I put the lab’s delay into the simulator, light blue, the simulation became just as bad, 6 to 12 centimetres. So the delay explains the gap.
+
+The retrained model practised with that delay. In simulation, 1.2 centimetres; with the lab’s delay, 1.3 to 1.7; on the real drone, 1.3. The gap is gone.
+
+The best simulation model, on the right, is the most precise in simulation, 0.9, but it is too slow to run on my laptop, so it could not be flown.</aside>
+</section>

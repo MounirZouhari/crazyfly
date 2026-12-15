@@ -1,0 +1,21 @@
+<section id="flownvsbest" class="numbered">
+<h2><span class="lbl">The model I flew</span> vs the best simulation model</h2>
+<table class="cmp rise" style="--i:0; font-size:26px">
+<tr><th style="width:30%"></th><th style="width:35%">Best simulation model</th><th style="width:35%">Flown model (retrained)</th></tr>
+<tr><td style="font-weight:600">Network size</td><td>width 512</td><td>width 256</td></tr>
+<tr><td style="font-weight:600">Planner</td><td>full: 128 plans × 3 rounds</td><td>small: 64 plans × 2 rounds</td></tr>
+<tr><td style="font-weight:600">Time per command on my laptop</td><td>about 70 ms: too slow</td><td style="color:#C2410C; font-weight:600">11 to 13 ms</td></tr>
+<tr><td style="font-weight:600">Delay practised</td><td>0 to 40 ms</td><td style="color:#C2410C; font-weight:600">0 to 80 ms (the measured delay)</td></tr>
+<tr><td style="font-weight:600">Random physics</td><td>weight ±15%, wind up to 3 m/s</td><td>weight ±5%, wind up to 1 m/s, slower motors</td></tr>
+<tr><td style="font-weight:600">Hover error in simulation</td><td>0.9 cm</td><td>1.2 cm (1.3 to 1.7 with the lab’s delay)</td></tr>
+<tr><td style="font-weight:600">Hover error on the real drone</td><td>could not run in real time</td><td style="color:#C2410C; font-weight:600">1.3 cm</td></tr>
+</table>
+<p class="small rise" style="--i:1; margin-top:28px">Both use the same recipe otherwise: turn-speed commands, 5-step memory, learning-rate decay, the lab’s reward.</p>
+<aside>(35 s)
+
+How is the model I flew different from the best simulation model?
+
+Same recipe at heart: turn-speed commands, a five-step memory, learning-rate decay, the lab’s reward. Three differences. It is half the width, 256 instead of 512, and uses the small planner, so it thinks in 11 to 13 milliseconds on my laptop instead of about 70. It practised delays up to 80 milliseconds, the delay I measured, instead of 40. And its random physics is narrower, but with slower motors.
+
+In simulation it is slightly less precise, 1.2 centimetres against 0.9. But it is the one that can actually fly: 1.3 centimetres on the real drone, about the same as in simulation.</aside>
+</section>

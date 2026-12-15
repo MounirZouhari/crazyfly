@@ -1,0 +1,20 @@
+<section id="moves" class="numbered">
+<h2><span class="lbl">Bigger moves:</span> jump to a new point, follow an object</h2>
+<div style="display:flex; gap:44px; align-items:flex-start">
+<div style="display:flex; flex-direction:column; width:860px; flex:none">
+<img class="fade" src="/_blob/e2dc3ce2d89581a00803f0ad0777e47a" alt="Real drone, jump mode: the target point jumps 0.5 metres and, six seconds later, back; each time the drone gets there in about one second and then stays on the target." style="--i:0; width:860px; height:454px; object-fit:contain">
+<p class="small rise" style="--i:1; margin-top:14px">The target jumps 0.5 m: the drone is there in 1 s and then holds within 0.9 cm. It was never trained to move between points: it just sees a new target.</p>
+</div>
+<div style="display:flex; flex-direction:column; width:760px; flex:none">
+<img src="/_blob/8b6d1f8bd5ac1270149f5b976d3217f3" data-video="/_blob/3541d5d5b05771a21e0ed122ae6479be" alt="Real Crazyflie in the netted lab following a tracked object that a person moves by hand, with the laptop running the model on the table." style="width:760px; height:428px; object-fit:cover; border-radius:14px">
+<p class="small rise" style="--i:2; margin-top:14px">Following an object, with a model trained on moving targets: 3.7 cm when it moves slowly, 14 cm at 0.8 m/s. Video sped up 1.4×.</p>
+</div>
+</div>
+<aside>(40 s)
+
+Then bigger moves.
+
+Left, a jump: the target point suddenly moves half a metre, then back. The model decides by itself how to get there. It arrived in about one second and then held within 0.9 centimetres. It was never trained to move between points: it only sees where the target is relative to itself, so a moved target just looks like a new starting position.
+
+Right, following an object someone moves by hand. For this I used a version trained with moving targets. It stays within about 4 centimetres when the object moves slowly, and 14 centimetres at 0.8 metres per second, which is about its limit.</aside>
+</section>

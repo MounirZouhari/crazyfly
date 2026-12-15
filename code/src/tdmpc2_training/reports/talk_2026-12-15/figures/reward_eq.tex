@@ -1,0 +1,16 @@
+\documentclass[11pt,border={4pt 4pt 40pt 4pt}]{standalone}
+\input{colors}
+\usepackage{mathtools}
+\begin{document}
+\color{ink}$\displaystyle
+r_t \;=\;
+\underbrace{0.001}_{\mathclap{\text{\small\color{muted}still flying}}}
+\quad+\quad
+\underbrace{{\color{sim}0.01\,\bigl(1-\tanh d_t\bigr)}}_{\mathclap{\text{\small\color{sim}close to the target}}}
+\quad+\quad
+\underbrace{{\color{cR}\bigl(d_{t-1}-d_t\bigr)}}_{\mathclap{\text{\small\color{cR}metres it got closer}}}
+\quad-\quad
+\underbrace{{\color{real}1\,[\text{crash}]}}_{\mathclap{\text{\small\color{real}crash}}}
+\qquad d_t=\bigl\lVert \bm p_t-\bm p^{\star}\bigr\rVert$
+\end{document}
+

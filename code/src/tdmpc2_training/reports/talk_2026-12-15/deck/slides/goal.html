@@ -1,0 +1,61 @@
+<section id="goal" class="numbered">
+<h2 style="max-width:1664px"><span class="lbl">Goal:</span> train a drone with TD-MPC2 in simulation, compare it with the lab’s previous model, and fly it for real</h2>
+<div class="goal-row" style="align-items:center; flex:1">
+<div style="display:flex; flex-direction:column; width:760px; flex-shrink:0">
+<div class="scene fade" style="--i:0; height:360px">
+<svg aria-label="Diagram of the task: the drone starts low on the left, flies along a dotted path to a target point 1 metre above the floor, and must stay inside a 10 cm zone around it." width="760" height="360" viewBox="0 0 760 360" xmlns="http://www.w3.org/2000/svg">
+<rect x="0" y="0" width="760" height="360" rx="18" fill="#E4EAF1"/>
+<line x1="40" y1="322" x2="720" y2="322" stroke="#8A96A3" stroke-width="3"/>
+<g stroke="#B5BEC8" stroke-width="2">
+<line x1="70" y1="324" x2="56" y2="340"/><line x1="110" y1="324" x2="96" y2="340"/><line x1="150" y1="324" x2="136" y2="340"/><line x1="190" y1="324" x2="176" y2="340"/><line x1="230" y1="324" x2="216" y2="340"/><line x1="270" y1="324" x2="256" y2="340"/><line x1="310" y1="324" x2="296" y2="340"/><line x1="350" y1="324" x2="336" y2="340"/><line x1="390" y1="324" x2="376" y2="340"/><line x1="430" y1="324" x2="416" y2="340"/><line x1="470" y1="324" x2="456" y2="340"/><line x1="510" y1="324" x2="496" y2="340"/><line x1="550" y1="324" x2="536" y2="340"/><line x1="590" y1="324" x2="576" y2="340"/><line x1="630" y1="324" x2="616" y2="340"/><line x1="670" y1="324" x2="656" y2="340"/><line x1="710" y1="324" x2="696" y2="340"/>
+</g>
+<line x1="640" y1="322" x2="640" y2="110" stroke="#4B5563" stroke-width="2.5"/>
+<line x1="626" y1="322" x2="654" y2="322" stroke="#4B5563" stroke-width="2.5"/>
+<line x1="626" y1="110" x2="654" y2="110" stroke="#4B5563" stroke-width="2.5"/>
+<line x1="486" y1="110" x2="624" y2="110" stroke="#4B5563" stroke-width="2" stroke-dasharray="6 6"/>
+<circle cx="430" cy="110" r="52" fill="#2563A8" fill-opacity="0.12" stroke="#2563A8" stroke-width="3" stroke-dasharray="8 7"/>
+<path d="M192 220 C 206 150, 280 112, 352 110" fill="none" stroke="#0F1B2D" stroke-opacity="0.55" stroke-width="3.5" stroke-dasharray="1 10" stroke-linecap="round"/>
+<polygon points="352,101 368,110 352,119" fill="#0F1B2D" fill-opacity="0.55"/>
+<g transform="translate(170 238) rotate(-14)" opacity="0.4">
+<rect x="-50" y="-3" width="100" height="6" rx="3" fill="#0F1B2D"/>
+<rect x="-17" y="-11" width="34" height="16" rx="4" fill="#0F1B2D"/>
+<rect x="-53" y="-14" width="10" height="14" rx="2" fill="#0F1B2D"/>
+<rect x="43" y="-14" width="10" height="14" rx="2" fill="#0F1B2D"/>
+<rect x="-50" y="0" width="4" height="14" fill="#0F1B2D"/>
+<rect x="46" y="0" width="4" height="14" fill="#0F1B2D"/>
+<ellipse cx="-48" cy="-18" rx="30" ry="4.5" fill="#2563A8"/>
+<ellipse cx="48" cy="-18" rx="30" ry="4.5" fill="#2563A8"/>
+</g>
+<g transform="translate(430 112)">
+<rect x="-50" y="-3" width="100" height="6" rx="3" fill="#0F1B2D"/>
+<rect x="-17" y="-11" width="34" height="16" rx="4" fill="#0F1B2D"/>
+<rect x="-53" y="-14" width="10" height="14" rx="2" fill="#0F1B2D"/>
+<rect x="43" y="-14" width="10" height="14" rx="2" fill="#0F1B2D"/>
+<rect x="-50" y="0" width="4" height="14" fill="#0F1B2D"/>
+<rect x="46" y="0" width="4" height="14" fill="#0F1B2D"/>
+<ellipse cx="-48" cy="-18" rx="30" ry="4.5" fill="#2563A8"/>
+<ellipse cx="48" cy="-18" rx="30" ry="4.5" fill="#2563A8"/>
+<circle cx="0" cy="-3" r="3.5" fill="#F59E5B"/>
+</g>
+</svg>
+<p class="lab" style="left:250px; top:14px; width:360px; text-align:center">end within 10 cm</p>
+<p class="lab" style="left:664px; top:196px; width:80px; font-weight:600">1 m</p>
+<p class="lab" style="left:90px; top:268px; width:200px; text-align:center; color:#4B5563">random start</p>
+</div>
+</div>
+<div class="goal-list">
+<div class="gi first rise" style="--i:1"><p class="gn">1</p><div><h3>The task: hover</h3><p>Take the 27-gram Crazyflie from a random start to a point 1 m up, and end within 10 cm of it.</p></div></div>
+<div class="gi rise" style="--i:2"><p class="gn">2</p><div><h3>Compare with the lab’s previous model</h3><p>The lab trained this task with PPO before. I compare TD-MPC2 with it: practice needed, training time, precision.</p></div></div>
+<div class="gi rise" style="--i:3"><p class="gn">3</p><div><h3>From simulation to the <span class="real">real drone</span></h3><p>Find the training settings that keep it flying in conditions it never practised in, then fly it in the lab and compare with the simulator.</p></div></div>
+</div>
+</div>
+<aside>(35 s)
+
+My goal had three parts: train a drone with TD-MPC2 in simulation, compare it with the lab’s previous model, and fly it for real.
+
+First, the task. The Crazyflie weighs 27 grams. Each flight lasts 10 seconds. The drone starts somewhere random and has to get to a point one metre up and settle there.
+
+Second, the comparison. The lab had already trained this same hover task with PPO, a standard reinforcement learning method. I compare TD-MPC2 with it: how much practice each needs, how long training takes, and how precisely each one hovers.
+
+Third, simulation to reality. The simulator is never exactly the real world, so I looked for the training settings that keep the drone flying in conditions it never practised in. Then I flew it on the real Crazyflie and compared it with what the simulator predicted.</aside>
+</section>

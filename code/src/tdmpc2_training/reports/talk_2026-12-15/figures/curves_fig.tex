@@ -1,0 +1,34 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[paper] (0,0) rectangle (22,7.6);
+% ---------- left: learning curve (return per practice flight) ----------
+\node[ink, font=\bfseries, anchor=west] at (0.1,7.3) {Reward per test flight while it learns};
+\begin{scope}[shift={(1.7,1.9)}, x=8.8cm, y=0.66cm]
+  \foreach \v in {-1,0,2,4,6} { \draw[rule, line width=0.5pt] (0,\v) -- (1,\v); \node[muted, font=\small, anchor=east] at (-0.015,\v) {$\v$}; }
+  \foreach \s/\l in {0/0,0.25/0.25 M,0.5/0.5 M,0.75/0.75 M,1/1 M} { \node[muted, font=\small, anchor=north] at (\s,-1.25) {\l}; }
+  \fill[sim, opacity=0.18] plot file {lc_band.dat} -- cycle;
+  \draw[sim, line width=2.6pt, line join=round] plot file {lc_mean.dat};
+  \node[muted, font=\small, anchor=west] at (0.25,-0.45) {crash right away: about $-1$};
+  \node[sim, font=\small\bfseries, anchor=south east] at (1,6.35) {about 6.2: near perfect};
+\end{scope}
+\node[muted, font=\small] at (6.1,0.25) {practice steps (10 runs: line = average, band = range)};
+% ---------- right: reward per step inside one flight ----------
+\node[ink, font=\bfseries, anchor=west] at (11.4,7.3) {Reward per step inside one 10 s flight};
+\begin{scope}[shift={(13.0,1.2)}, x=0.88cm, y=160cm]
+  \foreach \v/\l in {0/0,0.011/0.011,0.02/0.02,0.03/0.03} { \draw[rule, line width=0.5pt] (0,\v) -- (10,\v); \node[muted, font=\small, anchor=east] at (-0.15,\v) {\l}; }
+  \draw[ink, line width=1pt, dashed] (0,0.011) -- (10,0.011);
+  \foreach \t in {0,2,4,6,8,10} { \node[muted, font=\small, anchor=north] at (\t,-0.0012) {\t\,s}; }
+  \draw[muted, line width=1.8pt, opacity=0.7] plot file {ck100k.dat};
+  \draw[lightblue, line width=2.0pt] plot file {ck300k.dat};
+  \draw[sim, line width=2.6pt] plot file {ck1000k.dat};
+  \node[ink, font=\small, anchor=south east] at (10,0.0115) {best possible while hovering};
+  \node[sim, font=\small\bfseries, anchor=west] at (1.0,0.029) {after 1M steps};
+  \node[lightblue, font=\small\bfseries, anchor=west] at (1.0,0.026) {after 300k};
+  \node[muted, font=\small\bfseries, anchor=west] at (1.0,0.023) {after 100k};
+  \node[muted, font=\small, anchor=west, align=left] at (3.0,0.019) {early peak: points for\\closing the distance};
+\end{scope}
+\node[muted, font=\small] at (17.4,0.25) {time inside the flight (average over 10 runs)};
+\end{tikzpicture}
+\end{document}

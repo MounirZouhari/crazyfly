@@ -1,0 +1,29 @@
+<section id="final" class="numbered">
+<h2><span class="lbl">The final simulation model:</span> the recipe</h2>
+<div style="display:flex; gap:64px; align-items:flex-start">
+<div class="rise" style="--i:0; width:1000px; flex-shrink:0">
+<table class="cmp" style="font-size:24px">
+<tr><th style="width:30%">Setting</th><th style="width:70%">Final choice</th></tr>
+<tr><td style="font-weight:600">Commands</td><td>thrust + turn speeds (up to 2 rad/s), through the built-in controller</td></tr>
+<tr><td style="font-weight:600">Network size</td><td>width 512</td></tr>
+<tr><td style="font-weight:600">Memory</td><td>its last 5 moments (0.1 s)</td></tr>
+<tr><td style="font-weight:600">Practice</td><td>1 million steps, 32 drones at once, about 1.2 h on one GPU</td></tr>
+<tr><td style="font-weight:600">Learning rate</td><td>lowered in the second half, down to 10%</td></tr>
+<tr><td style="font-weight:600">Random physics</td><td>weight ±15%, motors ±10%, delay 0 to 40 ms, wind 0 to 3 m/s</td></tr>
+<tr><td style="font-weight:600">Planner</td><td>3 steps ahead, 128 plans, 3 rounds, temperature 0.5</td></tr>
+<tr><td style="font-weight:600">Reward</td><td>the lab’s, unchanged</td></tr>
+</table>
+</div>
+<div style="display:flex; flex-direction:column">
+<img class="fade" src="/_blob/0266276fca1cbb48bd9a2a7d18843e29" alt="Bar chart of hard stress tests passed: before tuning 51 percent, final model 72 percent, final model plus practice with longer delays 76 percent." style="--i:1; width:600px; height:438px; object-fit:contain">
+<p class="small rise" style="--i:2; margin-top:12px; color:#0F1B2D">Normal tests: 100% from all three start areas. Hover error: 0.9 cm. Average of 10 runs.</p>
+</div>
+</div>
+<aside>(40 s)
+
+This is the final simulation recipe, everything that survived the one-change-at-a-time tests.
+
+It sends thrust and turn speeds through the built-in controller. The network is 512 wide, it remembers its last five moments, and it practises for a million steps with 32 drones at once, about an hour on one GPU. The learning rate is lowered in the second half. Every practice flight has random physics: weight, motors, delays and wind. The planner looks 3 steps ahead and blends its plans with temperature 0.5. The reward is the lab’s, unchanged.
+
+Over ten runs: it passes every normal test from all three start areas, hovers within 0.9 centimetres, and passes 72 percent of the hard stress tests, up from 51 before tuning. A version that also practised longer delays reached 76; remember that one for the real drone.</aside>
+</section>

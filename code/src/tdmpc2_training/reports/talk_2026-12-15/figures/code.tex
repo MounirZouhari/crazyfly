@@ -1,0 +1,17 @@
+\documentclass[border=2pt]{standalone}
+\usepackage{xcolor,listings}
+\definecolor{tx}{HTML}{E6EAF0}\definecolor{kw}{HTML}{8CC0F5}\definecolor{cm}{HTML}{8C9BB0}\definecolor{nm}{HTML}{F5A66B}
+\lstset{language=Python,basicstyle=\ttfamily\color{tx},keywordstyle=\color{kw}\bfseries,commentstyle=\color{cm}\itshape,
+  emph={plan,step,add,learn,sample},emphstyle=\color{nm},columns=fullflexible,keepspaces=true,showstringspaces=false}
+\begin{document}
+\begin{minipage}{9.2cm}
+\begin{lstlisting}
+# training loop (simplified)
+for step in range(1_000_000):
+    a = agent.plan(obs)      # imagine futures
+    obs, r = sim.step(a)     # 32 drones move
+    memory.add(obs, a, r)
+    agent.learn(memory.sample())
+\end{lstlisting}
+\end{minipage}
+\end{document}

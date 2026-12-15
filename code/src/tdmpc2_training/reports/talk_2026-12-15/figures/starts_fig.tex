@@ -1,0 +1,20 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[paper] (0,0) rectangle (22,7.2);
+% axis: y = 1.2 + 0.05 * percent
+\foreach \v in {25,50,75,100} { \draw[rule, line width=0.6pt] (2.6,{1.2+0.05*\v}) -- (21.6,{1.2+0.05*\v}); \node[muted, font=\small, anchor=east] at (2.4,{1.2+0.05*\v}) {\v\%}; }
+\draw[muted, line width=1pt] (2.6,1.2) -- (21.6,1.2); \node[muted, font=\small, anchor=east] at (2.4,1.2) {0\%};
+\node[ink, font=\bfseries, anchor=west] at (0.1,6.85) {Test flights that crashed (lower is better)};
+\foreach \cx/\a/\b/\l in {6.0/35/0/{inside the practice area}, 12.1/82/2/{corner it never practised from}, 18.2/92/26/{outside the area}} {
+  \fill[muted, opacity=0.75] ({\cx-1.75},1.2) rectangle ({\cx-0.15},{1.2+0.05*\a});
+  \fill[sim] ({\cx+0.15},1.2) rectangle ({\cx+1.75},{max(1.23,1.2+0.05*\b)});
+  \node[muted, font=\bfseries] at ({\cx-0.95},{1.2+0.05*\a+0.35}) {\a\%};
+  \node[sim, font=\bfseries] at ({\cx+0.95},{1.2+0.05*\b+0.35}) {\b\%};
+  \node[ink, font=\small] at (\cx,0.65) {\l};
+}
+\fill[muted, opacity=0.75] (12.6,6.7) rectangle (13.1,7.0); \node[ink, font=\small, anchor=west] at (13.2,6.85) {always the same start};
+\fill[sim] (17.1,6.7) rectangle (17.6,7.0); \node[ink, font=\small, anchor=west] at (17.7,6.85) {random starts};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,15 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[paper] (0,0) rectangle (22,7.2);
+\foreach \v in {25,50,75,100} { \draw[rule, line width=0.6pt] (2.6,{1.5+0.05*\v}) -- (21.6,{1.5+0.05*\v}); \node[muted, font=\small, anchor=east] at (2.4,{1.5+0.05*\v}) {\v\%}; }
+\draw[muted, line width=1pt] (2.6,1.5) -- (21.6,1.5);
+\foreach \cx/\v/\c/\l in {5.0/51/muted/{turn speeds + random physics,\\before tuning}, 9.8/72/sim/{final simulation model\\(width 512)}, 14.6/76/sim/{final model\\+ delay practice}, 19.4/47/ink/{hand-tuned PID\\(classic controller)}} {
+  \fill[\c] ({\cx-1.5},1.5) rectangle ({\cx+1.5},{1.5+0.05*\v});
+  \node[\c, font=\large\bfseries] at (\cx,{1.5+0.05*\v+0.4}) {\v\%};
+  \node[ink, font=\small, align=center, anchor=north] at (\cx,1.35) {\l};
+}
+\node[ink, font=\bfseries, anchor=west] at (0.1,6.95) {Hard stress-test flights passed in simulation (average over runs)};
+\end{tikzpicture}
+\end{document}

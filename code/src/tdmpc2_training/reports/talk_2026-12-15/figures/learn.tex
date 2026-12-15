@@ -1,0 +1,25 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\newcommand{\drone}[4]{% x y opacity color
+\begin{scope}[shift={(#1,#2)}, opacity=#3, scale=0.6]
+\fill[#4, rounded corners=1pt] (-1.0,-0.06) rectangle (1.0,0.06);
+\fill[#4, rounded corners=2pt] (-0.34,-0.2) rectangle (0.34,0.12);
+\fill[#4] (-1.05,-0.25) rectangle (-0.87,0.02); \fill[#4] (0.87,-0.25) rectangle (1.05,0.02);
+\fill[#4] (-0.96,0.2) ellipse (0.6 and 0.08); \fill[#4] (0.96,0.2) ellipse (0.6 and 0.08);
+\end{scope}}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[paper] (0,0) rectangle (10.4,6.2);
+\drone{1.4}{1.6}{1}{ink}
+\node[ink, font=\small\bfseries] at (1.4,0.85) {step $t$};
+\drone{7.6}{2.4}{1}{ink}
+\node[ink, font=\small\bfseries, align=center] at (7.6,1.45) {what really happened\\at $t+1$};
+\drone{7.0}{4.7}{0.45}{sim}
+\node[sim, font=\small\bfseries] at (7.0,5.5) {its guess for $t+1$};
+\draw[-{Stealth[length=8pt]}, line width=1.4pt, muted] (2.3,1.75) -- (6.6,2.35);
+\draw[-{Stealth[length=8pt]}, line width=1.4pt, sim, dashed] (2.3,1.9) -- (6.0,4.55);
+\draw[{Stealth[length=8pt]}-{Stealth[length=8pt]}, line width=2pt, real] (8.35,2.75) -- (7.85,4.45);
+\node[real, font=\small\bfseries, align=left, anchor=west] at (8.45,3.65) {error};
+\node[real, font=\small, align=left, anchor=north west] at (0.2,5.95) {Shrink the error:\\adjust the network a little.};
+\end{tikzpicture}
+\end{document}

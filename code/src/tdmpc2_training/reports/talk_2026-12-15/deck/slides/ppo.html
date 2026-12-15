@@ -1,0 +1,26 @@
+<section id="ppo" class="numbered cool">
+<h2><span class="lbl">Compared with the lab’s PPO,</span> on the same task</h2>
+<table class="cmp rise" style="--i:0; font-size:26px">
+<tr><th style="width:34%"></th><th style="width:33%">Lab’s PPO</th><th style="width:33%">TD-MPC2</th></tr>
+<tr><td style="font-weight:600">Practice before the first hover within 10 cm</td><td>7.9 to 19.7 million steps</td><td style="color:#2563A8; font-weight:600">105k to 175k steps: about 100× fewer</td></tr>
+<tr><td style="font-weight:600">Clock time to get there</td><td style="color:#2563A8; font-weight:600">about 2.6 min</td><td>about 47 min</td></tr>
+<tr><td style="font-weight:600">Drones practising at once</td><td style="color:#2563A8; font-weight:600">2,048</td><td>16 to 32 (no gain beyond)</td></tr>
+<tr><td style="font-weight:600">From its own start, first comparison</td><td>2.8 cm, but 12 of 33 flights crashed</td><td>5.6 cm, no crashes</td></tr>
+<tr><td style="font-weight:600">Best model, in simulation</td><td>lab’s saved model: 6 to 10 cm, no crashes (18 flights)</td><td style="color:#2563A8; font-weight:600">0.9 cm, 100% of 110 normal tests</td></tr>
+<tr><td style="font-weight:600">Commands</td><td>twisting forces (simulator only)</td><td style="color:#2563A8; font-weight:600">thrust + turn speeds, what the real drone takes</td></tr>
+</table>
+<p class="small rise" style="--i:1; margin-top:28px">Blue = better. The lab’s PPO had two bugs (constant learning rate, a leaky reset) and I did not retune it, so it is a baseline, not a tuned rival.</p>
+<aside>(45 s)
+
+Now the comparison with the lab’s PPO, on the same hover task.
+
+Practice: TD-MPC2 first hovered within 10 centimetres after about 100 to 175 thousand steps; PPO needed 8 to 20 million. About a hundred times fewer tries.
+
+But clock time goes the other way: PPO got there in under 3 minutes, because it flies 2,048 drones at once. TD-MPC2 stops gaining after 16 to 32, because its learning steps run one after another.
+
+Precision: in the very first comparison, from its own start, PPO was a bit more precise, 2.8 centimetres, but a third of its flights crashed; TD-MPC2 was at 5.6 with no crashes. The lab’s own saved PPO model hovers within 6 to 10 centimetres in my tests. The final TD-MPC2 reaches 0.9.
+
+And PPO sends twisting forces that exist only in the simulator; TD-MPC2 now sends what the real drone accepts.
+
+Fair warning: the lab’s PPO had two bugs and I did not retune it, so it is a baseline, not a tuned rival.</aside>
+</section>

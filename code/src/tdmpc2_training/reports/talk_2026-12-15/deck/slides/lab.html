@@ -1,0 +1,14 @@
+<section id="lab" class="numbered cool">
+<h2><span class="lbl">The lab setup:</span> cameras, laptop, radio</h2>
+<div style="display:flex; gap:56px; align-items:center">
+<img class="fade" src="/_blob/e90baf18fa0e40b0e12bd317d00c2aac" alt="The lab: a netted flight area with an OptiTrack camera on a pole, the Motive tracking screen in the background, and my laptop on a table running the model." style="--i:0; width:614px; height:632px; object-fit:cover; border-radius:14px; flex-shrink:0">
+<img class="fade" src="/_blob/21c55db9893afbba30205e8b4de55fd9" alt="The control loop: OptiTrack cameras see the markers on the drone and send its position and tilt to my laptop; the laptop’s TD-MPC2 plans each command in 11 to 13 ms; the command goes over the radio as thrust plus turn speeds, 50 times a second; the real Crazyflie’s built-in controller runs 500 times a second; the drone moves and the cameras see it again." style="--i:1; width:940px; height:632px; object-fit:contain">
+</div>
+<aside>(30 s)
+
+The lab setup is a loop. OptiTrack motion-capture cameras around the netted area see small reflective markers on the drone and send its position and tilt to my laptop over Wi-Fi.
+
+The laptop runs the trained model with the small planner. It takes 11 to 13 milliseconds to decide each command. The command, a thrust and three turn speeds, goes to the drone over the Crazyflie radio, 50 times a second, exactly what it was trained to send. On the drone, its own built-in controller turns that into motor speeds 500 times a second.
+
+I also added safety stops: too much tilt, too high, tracking frozen, or no radio data for a quarter of a second, and the motors cut.</aside>
+</section>

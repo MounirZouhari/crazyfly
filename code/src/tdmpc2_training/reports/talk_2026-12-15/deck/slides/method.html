@@ -1,0 +1,59 @@
+<section id="method" class="numbered cool">
+<h2><span class="lbl">Method:</span> build it, perfect it in simulation, then fly it for real</h2>
+<div class="stages">
+<div class="stage rise" style="--i:0">
+<div class="media code">
+<p style="position:absolute; left:20px; top:12px; width:320px; font-size:24px; color:#8C9BB0">train_hover.py</p>
+<img src="/_blob/a5bbd85002d5f3b430913df751a28886" alt="Simplified training loop in Python: for one million steps, the agent plans an action, the simulator steps, the experience is stored in memory, and the agent learns from memory." style="position:absolute; left:19px; top:62px; width:330px; height:151px; object-fit:contain">
+</div>
+<h3><span class="n">1</span>  Code it</h3>
+<p>Connect TD-MPC2 to the lab’s drone simulator and write the tests.</p>
+</div>
+<div class="gap fade" style="--i:1"><x-shape kind="arrow-right" style="width:40px; height:22px; background:#9AA6B2"></x-shape></div>
+<div class="stage rise" style="--i:1">
+<div class="media"><img src="/_blob/726dbaaeee924142b8f7b059bb1a5ed0" alt="Close-up of the Crazyflie model in the lab’s MuJoCo simulator." style="width:368px; height:230px; object-fit:cover"></div>
+<h3><span class="n">2</span>  Train in simulation</h3>
+<p>1 million practice steps per model, up to 32 drones at once on a GPU.</p>
+</div>
+<div class="gap fade" style="--i:2"><x-shape kind="arrow-right" style="width:40px; height:22px; background:#9AA6B2"></x-shape></div>
+<div class="stage rise" style="--i:2">
+<div class="media tests">
+<svg aria-label="A grid of 110 dots, one per test flight; most are blue, three are orange." width="364" height="226" viewBox="0 0 364 226" xmlns="http://www.w3.org/2000/svg"><circle cx="42" cy="26" r="6" fill="#2563A8"/><circle cx="70" cy="26" r="6" fill="#2563A8"/><circle cx="98" cy="26" r="6" fill="#2563A8"/><circle cx="126" cy="26" r="6" fill="#2563A8"/><circle cx="154" cy="26" r="6" fill="#2563A8"/><circle cx="182" cy="26" r="6" fill="#2563A8"/><circle cx="210" cy="26" r="6" fill="#2563A8"/><circle cx="238" cy="26" r="6" fill="#2563A8"/><circle cx="266" cy="26" r="6" fill="#2563A8"/><circle cx="294" cy="26" r="6" fill="#2563A8"/><circle cx="322" cy="26" r="6" fill="#2563A8"/><circle cx="42" cy="45.4" r="6" fill="#2563A8"/><circle cx="70" cy="45.4" r="6" fill="#2563A8"/><circle cx="98" cy="45.4" r="6" fill="#2563A8"/><circle cx="126" cy="45.4" r="6" fill="#2563A8"/><circle cx="154" cy="45.4" r="6" fill="#2563A8"/><circle cx="182" cy="45.4" r="6" fill="#2563A8"/><circle cx="210" cy="45.4" r="6" fill="#2563A8"/><circle cx="238" cy="45.4" r="6" fill="#2563A8"/><circle cx="266" cy="45.4" r="6" fill="#2563A8"/><circle cx="294" cy="45.4" r="6" fill="#2563A8"/><circle cx="322" cy="45.4" r="6" fill="#2563A8"/><circle cx="42" cy="64.8" r="6" fill="#2563A8"/><circle cx="70" cy="64.8" r="6" fill="#2563A8"/><circle cx="98" cy="64.8" r="6" fill="#2563A8"/><circle cx="126" cy="64.8" r="6" fill="#2563A8"/><circle cx="154" cy="64.8" r="6" fill="#2563A8"/><circle cx="182" cy="64.8" r="6" fill="#2563A8"/><circle cx="210" cy="64.8" r="6" fill="#2563A8"/><circle cx="238" cy="64.8" r="6" fill="#C2410C"/><circle cx="266" cy="64.8" r="6" fill="#2563A8"/><circle cx="294" cy="64.8" r="6" fill="#2563A8"/><circle cx="322" cy="64.8" r="6" fill="#2563A8"/><circle cx="42" cy="84.2" r="6" fill="#2563A8"/><circle cx="70" cy="84.2" r="6" fill="#2563A8"/><circle cx="98" cy="84.2" r="6" fill="#2563A8"/><circle cx="126" cy="84.2" r="6" fill="#2563A8"/><circle cx="154" cy="84.2" r="6" fill="#2563A8"/><circle cx="182" cy="84.2" r="6" fill="#2563A8"/><circle cx="210" cy="84.2" r="6" fill="#2563A8"/><circle cx="238" cy="84.2" r="6" fill="#2563A8"/><circle cx="266" cy="84.2" r="6" fill="#2563A8"/><circle cx="294" cy="84.2" r="6" fill="#2563A8"/><circle cx="322" cy="84.2" r="6" fill="#2563A8"/><circle cx="42" cy="103.6" r="6" fill="#2563A8"/><circle cx="70" cy="103.6" r="6" fill="#2563A8"/><circle cx="98" cy="103.6" r="6" fill="#2563A8"/><circle cx="126" cy="103.6" r="6" fill="#2563A8"/><circle cx="154" cy="103.6" r="6" fill="#2563A8"/><circle cx="182" cy="103.6" r="6" fill="#2563A8"/><circle cx="210" cy="103.6" r="6" fill="#2563A8"/><circle cx="238" cy="103.6" r="6" fill="#2563A8"/><circle cx="266" cy="103.6" r="6" fill="#2563A8"/><circle cx="294" cy="103.6" r="6" fill="#2563A8"/><circle cx="322" cy="103.6" r="6" fill="#2563A8"/><circle cx="42" cy="123" r="6" fill="#2563A8"/><circle cx="70" cy="123" r="6" fill="#2563A8"/><circle cx="98" cy="123" r="6" fill="#C2410C"/><circle cx="126" cy="123" r="6" fill="#2563A8"/><circle cx="154" cy="123" r="6" fill="#2563A8"/><circle cx="182" cy="123" r="6" fill="#2563A8"/><circle cx="210" cy="123" r="6" fill="#2563A8"/><circle cx="238" cy="123" r="6" fill="#2563A8"/><circle cx="266" cy="123" r="6" fill="#2563A8"/><circle cx="294" cy="123" r="6" fill="#2563A8"/><circle cx="322" cy="123" r="6" fill="#2563A8"/><circle cx="42" cy="142.4" r="6" fill="#2563A8"/><circle cx="70" cy="142.4" r="6" fill="#2563A8"/><circle cx="98" cy="142.4" r="6" fill="#2563A8"/><circle cx="126" cy="142.4" r="6" fill="#2563A8"/><circle cx="154" cy="142.4" r="6" fill="#2563A8"/><circle cx="182" cy="142.4" r="6" fill="#2563A8"/><circle cx="210" cy="142.4" r="6" fill="#2563A8"/><circle cx="238" cy="142.4" r="6" fill="#2563A8"/><circle cx="266" cy="142.4" r="6" fill="#2563A8"/><circle cx="294" cy="142.4" r="6" fill="#2563A8"/><circle cx="322" cy="142.4" r="6" fill="#2563A8"/><circle cx="42" cy="161.8" r="6" fill="#2563A8"/><circle cx="70" cy="161.8" r="6" fill="#2563A8"/><circle cx="98" cy="161.8" r="6" fill="#2563A8"/><circle cx="126" cy="161.8" r="6" fill="#2563A8"/><circle cx="154" cy="161.8" r="6" fill="#2563A8"/><circle cx="182" cy="161.8" r="6" fill="#2563A8"/><circle cx="210" cy="161.8" r="6" fill="#2563A8"/><circle cx="238" cy="161.8" r="6" fill="#2563A8"/><circle cx="266" cy="161.8" r="6" fill="#2563A8"/><circle cx="294" cy="161.8" r="6" fill="#2563A8"/><circle cx="322" cy="161.8" r="6" fill="#2563A8"/><circle cx="42" cy="181.2" r="6" fill="#2563A8"/><circle cx="70" cy="181.2" r="6" fill="#2563A8"/><circle cx="98" cy="181.2" r="6" fill="#2563A8"/><circle cx="126" cy="181.2" r="6" fill="#2563A8"/><circle cx="154" cy="181.2" r="6" fill="#2563A8"/><circle cx="182" cy="181.2" r="6" fill="#2563A8"/><circle cx="210" cy="181.2" r="6" fill="#2563A8"/><circle cx="238" cy="181.2" r="6" fill="#2563A8"/><circle cx="266" cy="181.2" r="6" fill="#2563A8"/><circle cx="294" cy="181.2" r="6" fill="#C2410C"/><circle cx="322" cy="181.2" r="6" fill="#2563A8"/><circle cx="42" cy="200.6" r="6" fill="#2563A8"/><circle cx="70" cy="200.6" r="6" fill="#2563A8"/><circle cx="98" cy="200.6" r="6" fill="#2563A8"/><circle cx="126" cy="200.6" r="6" fill="#2563A8"/><circle cx="154" cy="200.6" r="6" fill="#2563A8"/><circle cx="182" cy="200.6" r="6" fill="#2563A8"/><circle cx="210" cy="200.6" r="6" fill="#2563A8"/><circle cx="238" cy="200.6" r="6" fill="#2563A8"/><circle cx="266" cy="200.6" r="6" fill="#2563A8"/><circle cx="294" cy="200.6" r="6" fill="#2563A8"/><circle cx="322" cy="200.6" r="6" fill="#2563A8"/></svg>
+</div>
+<h3><span class="n">3</span>  Test and improve</h3>
+<p>All models fly the same 110 tests (orange = fail). Keep only what helps.</p>
+</div>
+<div class="gap fade" style="--i:3"><x-shape kind="arrow-right" style="width:40px; height:22px; background:#9AA6B2"></x-shape></div>
+<div class="stage rise" style="--i:3">
+<div class="media">
+<img src="/_blob/2eb68360107beb6cbfcc93ed4ef5f8f4" alt="The real Crazyflie hovering inside the netted flight area of the lab." style="width:368px; height:230px; object-fit:cover">
+<x-shape kind="ellipse" style="position:absolute; left:136px; top:86px; width:98px; height:60px; background:transparent; border:3px solid #F59E5B"></x-shape>
+</div>
+<h3><span class="n r">4</span>  Fly the real drone</h3>
+<p>Run the best model in the lab and compare it with what the simulator predicted.</p>
+</div>
+</div>
+<div class="loops fade" style="--i:4">
+<svg aria-label="Two return arrows: one from step 3 back to step 2, labelled about 500 training runs; a longer one from step 4 back to step 2, labelled real-flight lessons go back into the simulator." width="1664" height="175" viewBox="0 0 1664 175" xmlns="http://www.w3.org/2000/svg">
+<path d="M1048 8 V54 Q1048 70 1032 70 H666 Q650 70 650 54 V18" fill="none" stroke="#2563A8" stroke-width="3"/>
+<polygon points="641,20 650,4 659,20" fill="#2563A8"/>
+<path d="M1480 8 V134 Q1480 150 1464 150 H600 Q584 150 584 134 V18" fill="none" stroke="#C2410C" stroke-width="3"/>
+<polygon points="575,20 584,4 593,20" fill="#C2410C"/>
+</svg>
+<p class="lab" style="left:674px; top:52px; width:350px; background:#E9EDF1; color:#2563A8; font-weight:600">about 500 training runs</p>
+<p class="lab" style="left:617px; top:132px; width:830px; background:#E9EDF1; color:#C2410C; font-weight:600">what the real flights showed went back into the simulator</p>
+</div>
+<aside>(35 s)
+
+Here’s how I worked this semester, in four steps.
+
+One: code. I connected TD-MPC2 to the lab’s drone simulator and wrote the tests.
+
+Two: train. Each model practises for a million steps, with up to 32 drones flying at once on a GPU.
+
+Three: test and improve. Every model flies the same 110 test flights, and I count how many pass. Then I change one thing, retrain, and keep it only if it helps. That loop ran about 500 times.
+
+Four: only when the simulation results were good did I fly the real drone in the lab, and compare it with what the simulator predicted.
+
+And what the real flights showed went back into the simulator. That’s the last part of the talk.</aside>
+</section>

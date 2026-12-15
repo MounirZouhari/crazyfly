@@ -1,0 +1,61 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  zn/.style={circle, draw=ink, line width=1.2pt, fill=white, minimum size=1.05cm, inner sep=0pt},
+  blk/.style={rounded corners=4pt, minimum width=0.95cm, minimum height=0.8cm, text=white, font=\large},
+  ar/.style={-{Stealth[length=8pt]}, line width=1.4pt, ink}]
+\fill[paper] (0,0) rectangle (22,8.6);
+% imagination
+\fill[simsoft, rounded corners=10pt] (4.7,0.95) rectangle (16.5,7.95);
+% observation
+\draw[rule, fill=white, line width=1pt, rounded corners=8pt] (0.1,2.5) rectangle (2.9,6.1);
+\node[ink, font=\bfseries] at (1.5,5.6) {Observation};
+\node[ink, font=\Large] at (1.5,4.75) {$\bm s_t$};
+\node[muted, font=\small, align=center, text width=2.6cm] at (1.5,3.45) {position, speed, tilt, last commands};
+\node[muted, font=\small, align=left, text width=4.4cm, anchor=north west] at (0.1,1.9) {Every part is a small neural network, trained on all past flights.};
+% encoder
+\draw[ar] (2.9,4.3) -- (3.3,4.3);
+\node[blk, fill=cH] (h) at (3.8,4.3) {$h$};
+\node[muted, font=\small] at (3.8,3.4) {encoder};
+
+% imagination
+\fill[simsoft, rounded corners=10pt] (4.7,0.95) rectangle (16.5,7.95);
+\node[ink, font=\bfseries, anchor=west] at (5.0,7.45) {Imagination};
+\node[sim, font=\bfseries, anchor=east] at (16.25,7.45) {$H=3$ steps ahead (0.06 s)};
+\node[zn] (z0) at (5.6,4.3) {$\bm z_t$};
+\node[zn] (z1) at (8.95,4.3) {$\bm z_{t+1}$};
+\node[zn] (z2) at (12.3,4.3) {$\bm z_{t+2}$};
+\node[zn] (z3) at (15.65,4.3) {$\bm z_{t+3}$};
+\foreach \x/\i/\a/\r in {7.275/0/{a_t}/{\hat r_t},10.625/1/{a_{t+1}}/{\hat r_{t+1}},13.975/2/{a_{t+2}}/{\hat r_{t+2}}} {
+  \node[blk, fill=cD] (d\i) at (\x,4.3) {$d$};
+  \node[cP, font=\large] at (\x,6.75) {$\Bigl.\bm \a\Bigr.$};
+  \draw[-{Stealth[length=8pt]}, line width=1.4pt, cP] (\x,6.35) -- (\x,4.72);
+  \node[blk, fill=cR] (r\i) at (\x,2.35) {$R$};
+  \draw[ar, cR] (\x,3.88) -- (\x,2.77);
+  \node[cR, font=\large] at (\x,1.45) {$\r$};
+}
+\draw[ar] (h) -- (z0); \draw[ar] (z0) -- (d0); \draw[ar] (d0) -- (z1);
+\draw[ar] (z1) -- (d1); \draw[ar] (d1) -- (z2);
+\draw[ar] (z2) -- (d2); \draw[ar] (d2) -- (z3);
+\node[blk, fill=cQ] (q) at (15.65,2.35) {$Q$};
+\draw[ar, cQ] (z3) -- (q);
+\node[cQ, font=\small, align=center] at (15.65,1.4) {value of\\the rest};
+% legend in region
+\node[cP, font=\small, anchor=west] at (5.0,6.75) {actions};
+% planner
+\draw[ar] (16.5,4.3) -- (17.0,4.3);
+\fill[ink, rounded corners=10pt] (17.0,1.6) rectangle (22,7.0);
+\node[ondark, font=\bfseries, anchor=west] at (17.35,6.45) {Planner (MPPI)};
+\node[ondarkmuted, font=\small, align=left, anchor=north west, text width=4.45cm] at (17.3,5.95) {%
+1.\ propose 64 to 128 plans\\[4pt]
+2.\ imagine each, score it: $\sum \hat r + Q$\\[4pt]
+3.\ keep the best, refine\\[4pt]
+4.\ send the first action};
+\draw[-{Stealth[length=8pt]}, line width=1.6pt, real] (19.5,1.6) -- (19.5,0.55);
+\node[real, font=\small\bfseries, anchor=east] at (19.3,0.5) {first action $\bm a_t$ to the drone, then plan again 0.02 s later};
+\end{tikzpicture}
+\end{document}
+
+
+

@@ -1,0 +1,21 @@
+<section id="rl" class="numbered dark">
+<h2><span class="lbl">Reinforcement learning:</span> learn by trial and error</h2>
+<div class="rl-row" style="flex:1">
+<div class="rl-text">
+<p class="line rise" style="--i:0">The agent tries an action, sees what happens, and gets a reward.</p>
+<p class="line rise" style="--i:1">Over many tries it learns the behaviour that collects the most reward.</p>
+<img class="fade" src="/_blob/34f1c761051a75c462ba3c4cde3678d0" alt="The goal of reinforcement learning: find the policy pi that maximises the expected sum r1 plus gamma r2 plus gamma squared r3 and so on, all the reward still to come. Pi is the policy, which action to take in each state; gamma is the discount, so later reward counts a bit less. The discount is part of all reinforcement learning: PPO used 0.995, TD-MPC2 0.99." style="--i:2;width:640px;height:212px;object-fit:contain;margin-top:18px;transform:translate(0, -1px)">
+</div>
+<div class="loopbox fade" style="--i:1">
+<img src="/_blob/729d8cf5877e7fc8ff8988355d29ac20" alt="The reinforcement learning loop: the agent, the controller being learned, sends an action a t (thrust and turn rates) to the environment; the environment sends back the state s t plus 1 and the reward r t plus 1 (where it is now, how good that was). This repeats 50 times per second." style="position:absolute; left:0; top:0; width:960px; height:439px">
+<img src="/_blob/726dbaaeee924142b8f7b059bb1a5ed0" alt="The simulated Crazyflie, standing for the environment." style="position:absolute; left:727px; top:160px; width:206px; height:176px; object-fit:cover; border-radius:8px">
+</div>
+</div>
+<aside>(30 s)
+
+Quick background, for anyone new to reinforcement learning.
+
+There is an agent, here the controller we are training, and an environment, here the drone in the simulator. Fifty times a second, the agent sends an action: a thrust and how fast to turn. The environment answers with the new state, where the drone is now, and a reward, how good that was.
+
+Over many tries, the agent learns the behaviour, the policy pi, that collects the most reward over time. Gamma, the discount, makes reward that comes later count a little less. That is part of all reinforcement learning, not just TD-MPC2: the lab’s PPO used 0.995, TD-MPC2 uses 0.99.</aside>
+</section>

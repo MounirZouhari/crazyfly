@@ -1,0 +1,14 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\usepackage{mathtools}
+\begin{document}
+\color{ondark}\begin{tabular}{@{}l@{}}
+$\displaystyle \max_{\color{reallight}\pi}\ \ \mathbb{E}\Big[\,\underbrace{r_1+{\color{lightblue}\gamma}\, r_2+{\color{lightblue}\gamma}^2 r_3+\cdots}_{\mathclap{\text{\small\color{ondarkmuted}all the reward still to come}}}\Big]$\\[30pt]
+\begin{tabular}{@{}l@{\quad}l@{}}
+${\color{reallight}\pi}$ & {\color{ondarkmuted}policy: which action to take in each state}\\[6pt]
+${\color{lightblue}\gamma}=0.99$ & {\color{ondarkmuted}discount: later reward counts a bit less}\\[2pt] & {\color{ondarkmuted}(part of all RL: PPO used 0.995, TD-MPC2 0.99)}
+\end{tabular}
+\end{tabular}
+\end{document}
+
+

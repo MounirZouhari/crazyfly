@@ -1,0 +1,15 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[paper] (0,0) rectangle (10.4,7.6);
+\foreach \v in {25,50,75,100} { \draw[rule, line width=0.6pt] (1.6,{1.8+0.05*\v}) -- (10.3,{1.8+0.05*\v}); \node[muted, font=\small, anchor=east] at (1.5,{1.8+0.05*\v}) {\v\%}; }
+\draw[muted, line width=1pt] (1.6,1.8) -- (10.3,1.8);
+\foreach \cx/\v/\c/\l in {3.2/51/muted/{before\\tuning}, 6.0/72/sim/{final\\model}, 8.8/76/sim/{final + practice\\with longer delays}} {
+  \fill[\c] ({\cx-1.0},1.8) rectangle ({\cx+1.0},{1.8+0.05*\v});
+  \node[\c, font=\large\bfseries] at (\cx,{1.8+0.05*\v+0.4}) {\v\%};
+  \node[ink, font=\small, align=center, anchor=north] at (\cx,1.65) {\l};
+}
+\node[ink, font=\bfseries, anchor=west] at (0.1,7.35) {Hard stress tests passed};
+\end{tikzpicture}
+\end{document}

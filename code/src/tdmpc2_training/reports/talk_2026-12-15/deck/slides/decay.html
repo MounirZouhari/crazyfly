@@ -1,0 +1,12 @@
+<section id="decay" class="numbered cool">
+<h2><span class="lbl">Learning-rate decay:</span> it stops forgetting at the end</h2>
+<img class="fade" src="/_blob/26381c8980cf910ef0e72395573f08f3" alt="Line chart of check flights within 10 cm during training, average of 5 runs each. Both lines climb to about 40 percent by half a million steps. In the second half, where the learning rate is slowly lowered, the line with decay climbs to 91 percent while the constant learning rate wanders and ends at 60 percent." style="width:1664px; height:545px; object-fit:contain">
+<p class="rise" style="--i:1; margin-top:24px; color:#0F1B2D">Big learning steps at first, then smaller and smaller ones (down to 10%), so late training polishes instead of undoing.</p>
+<aside>(35 s)
+
+The next problem: models were often great in the middle of training and worse at the end. They kept changing their minds.
+
+The learning rate is how big each learning step is. Think of parking a car: you go fast at first, then slow down as you get close, or you overshoot. So in the second half of training I slowly shrink the learning rate, down to 10 percent at the end.
+
+Same recipe, five runs each. Up to half a million steps both lines look the same. Then, without decay, it wanders and ends at 60 percent of check flights within 10 centimetres. With decay it keeps improving and ends at 91. On the hard tests, removing decay costs 14 points. It stayed in every model after that.</aside>
+</section>

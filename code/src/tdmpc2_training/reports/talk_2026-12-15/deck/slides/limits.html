@@ -1,0 +1,25 @@
+<section id="limits" class="numbered cool">
+<h2><span class="lbl">Limitations</span> and what comes next</h2>
+<div style="display:flex; gap:72px; align-items:flex-start">
+<div class="goal-list" style="width:900px; flex:none">
+<div class="gi first rise" style="--i:0"><p class="gn">1</p><div><h3>Few real flights</h3><p>One flight per condition: the real numbers are single flights, not averages.</p></div></div>
+<div class="gi rise" style="--i:1"><p class="gn">2</p><div><h3>The laptop limits the model</h3><p>The best simulation model is too slow to run in real time, so I flew a smaller one.</p></div></div>
+<div class="gi rise" style="--i:2"><p class="gn">3</p><div><h3>Fast targets are hard</h3><p>Following works up to about 1 m/s; at 0.8 m/s it is already 14 cm behind.</p></div></div>
+<div class="gi rise" style="--i:3"><p class="gn">4</p><div><h3>The setup caused most stops</h3><p>Lost camera tracking, worn batteries and safety rules ended many flights early.</p></div></div>
+</div>
+<div class="rise" style="--i:4; flex:1; display:flex; flex-direction:column">
+<h3 style="margin-bottom:20px">Next</h3>
+<p style="margin-bottom:18px">Repeat each real flight several times.</p>
+<p style="margin-bottom:18px">Bigger jumps, 1 to 2 m, already work in simulation.</p>
+<p style="margin-bottom:18px">Give the model the target’s future path, to follow faster objects.</p>
+<p>Compare with a properly tuned PPO on the same commands.</p>
+</div>
+</div>
+<aside>(35 s)
+
+The limitations, honestly.
+
+The real results are one flight per condition, so they are single measurements, not averages. My laptop limits which model can fly: the best simulation model is too slow to run in real time, so I flew a smaller one. Following fast objects is still hard: about one metre per second is the ceiling. And most flights that stopped early were stopped by the setup: the cameras losing the drone, worn batteries, or my own safety rules, not by the model.
+
+Next steps: repeat each real flight several times, try bigger jumps, which already work in simulation, give the model the target’s future path so it can follow faster, and compare with a properly tuned PPO using the same commands.</aside>
+</section>

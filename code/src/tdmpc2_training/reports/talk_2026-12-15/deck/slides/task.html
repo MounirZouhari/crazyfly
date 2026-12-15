@@ -1,0 +1,27 @@
+<section id="task" class="numbered">
+<h2><span class="lbl">The task in RL terms:</span> what it sees, what it does, what it scores</h2>
+<div class="srow rise" style="--i:0">
+<div class="lbl-col"><h3>State</h3><p>what it sees</p></div>
+<img src="/_blob/f2a120d540a0d778e54c466036ed57c5" alt="State s t equals position p t, velocity v t, spin omega t, tilt R t, where the target is (p star minus p t), and the last command a t minus 1. The last 5 steps are stacked: 155 numbers." style="width:1125px; height:154px; object-fit:contain">
+</div>
+<div class="srow rise" style="--i:1">
+<div class="lbl-col"><h3>Action</h3><p>what it does</p></div>
+<img src="/_blob/f9252cf89c6d52000101fa08c09b0933" alt="Action a t equals thrust T and three turn-rate commands omega x, y and z, each between minus 1 and 1; turn rates go up to plus or minus 2 radians per second. The drone’s own controller turns these into motor speeds, 500 times a second." style="width:1034px; height:156px; object-fit:contain">
+</div>
+<div class="srow rise" style="--i:2; margin-bottom:0">
+<div class="lbl-col"><h3>Reward</h3><p>what it scores</p></div>
+<div style="display:flex; flex-direction:column">
+<img src="/_blob/849b697dd22cc0e4b301a0b561509765" alt="The reward at step t: 0.001 for still flying, plus 0.01 times 1 minus tanh of d t for being close to the target, plus d t minus 1 minus d t, the metres it got closer, minus 1 for a crash; where d t is the distance between the drone position p t and the target p star." style="width:1271px; height:95px; object-fit:contain; margin-bottom:16px">
+<p class="small">Crash: below 5 cm, or 2 m further away than at the start. A perfect 10 s flight scores about 6; a crash right away about −1.</p>
+</div>
+</div>
+<aside>(45 s)
+
+Here is the task in reinforcement learning terms, all on one slide.
+
+The state, what it sees: position, velocity, how fast it spins, its tilt, where the target is relative to it, and its last command. It sees the last five of these, 155 numbers.
+
+The action, what it does: a thrust and three turn rates, how fast to turn, up to two radians per second. The drone’s own built-in controller turns that into motor speeds 500 times a second, like on the real Crazyflie.
+
+The reward, what it scores, the lab’s reward unchanged: a tiny 0.001 for still flying, up to 0.01 for being close to the target, plus the metres it got closer that step, and minus one for a crash. A crash means going below 5 centimetres or drifting 2 metres further than where it started. A perfect flight scores about 6, a crash right away about minus one.</aside>
+</section>

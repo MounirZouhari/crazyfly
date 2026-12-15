@@ -1,0 +1,16 @@
+<section id="knobs" class="numbered">
+<h2><span class="lbl">Every other setting,</span> tested the same way</h2>
+<img class="fade" src="/_blob/09085bb714efdb7f9bfe6be7a3fccf51" alt="Chart of the change in hard-test score, dot equals average, line equals 95 percent range. Surely helps: bigger network 256 to 512 wide, plus 10; 32 drones at once instead of 16, plus 9; practise in wind up to 3 metres per second, plus 9; wider random physics, plus 8; leave out 6 small code tweaks, plus 8; max turn speed 2 to 1 radian per second, plus 7; twice the learning per step, plus 6; planner temperature 1 to 0.5, plus 6. Can’t tell: bigger planner, plus 4; plan 5 steps ahead instead of 3, plus 2; train twice as long, 0; max turn speed 2 to 4, minus 9. Surely hurts: no learning-rate decay, minus 14." style="width:1560px; height:610px; object-fit:contain; align-self:center">
+<p class="small rise" style="--i:1; margin-top:16px">Each change tested alone, 5 runs, starting from the turn-speed model with random physics (51% of hard tests).</p>
+<aside>(45 s)
+
+Here is everything else I tried, each one alone, five runs each, measured on the hard tests.
+
+Blue surely helped: a bigger network, 32 drones practising at once, practising in wind, wider random physics, and leaving out six small code tweaks that had helped the old commands but hurt the new ones.
+
+Grey, I can’t tell. Interesting ones: planning 5 steps ahead instead of 3 gave nothing clear, and neither did a bigger planner. So the short horizon of 3 steps is enough, because Q covers the rest. Training twice as long gave exactly nothing.
+
+Orange surely hurt: taking learning-rate decay away, minus 14.
+
+The final simulation recipe combines six of the winners: bigger network, 32 drones, wind practice, wider physics, no code tweaks, and planner temperature 0.5. It kept the 2 radians per second turn speed and one learning step per experience.</aside>
+</section>

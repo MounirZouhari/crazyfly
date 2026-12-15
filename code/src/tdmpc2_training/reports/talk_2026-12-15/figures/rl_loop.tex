@@ -1,0 +1,19 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[ink] (0,0) rectangle (14,6.4);
+\fill[sim, rounded corners=8pt] (0.2,1.3) rectangle (3.6,5.1);
+\node[ondark, font=\large\bfseries] at (1.9,3.75) {Agent};
+\node[ondark, align=center] at (1.9,2.75) {the controller\\being learned};
+\draw[lightblue, line width=1.2pt, rounded corners=8pt] (10.4,1.3) rectangle (13.8,5.1);
+\node[ondark, font=\large\bfseries] at (12.1,4.6) {Environment};
+\draw[-{Stealth[length=11pt]}, line width=2.2pt, reallight] (3.8,4.2) -- (10.2,4.2);
+\node[ondark, font=\bfseries] at (7.0,4.75) {action $a_t$};
+\node[ondarkmuted] at (7.0,3.65) {thrust + turn rates};
+\draw[-{Stealth[length=11pt]}, line width=2.2pt, lightblue] (10.2,2.2) -- (3.8,2.2);
+\node[ondark, font=\bfseries] at (7.0,2.75) {state $s_{t+1}$ \quad reward $r_{t+1}$};
+\node[ondarkmuted] at (7.0,1.65) {where it is now, how good that was};
+\node[ondarkmuted] at (7.0,0.55) {repeated 50 times per second};
+\end{tikzpicture}
+\end{document}

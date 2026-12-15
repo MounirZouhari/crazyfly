@@ -1,0 +1,17 @@
+\documentclass[11pt,border={4pt 4pt 80pt 4pt}]{standalone}
+\input{colors}
+\usepackage{mathtools}
+\begin{document}
+\color{ink}\begin{tabular}{@{}c@{}}
+$\displaystyle
+\bm a^{\star}_{t:t+H} \;=\; \arg\max_{\bm a_{t:t+H}}\;\;
+\underbrace{\sum_{k=0}^{H-1} {\color{sim}\gamma}^{k}\, {\color{cR}R}\bigl(\bm z_{t+k},\, \bm a_{t+k}\bigr)}_{\mathclap{\text{\small\color{cR}the reward it imagines, step by step}}}
+\;\;+\;\;
+\underbrace{{\color{sim}\gamma}^{H}\, {\color{cQ}Q}\bigl(\bm z_{t+H},\, \bm a_{t+H}\bigr)}_{\mathclap{\text{\small\color{cQ}everything after the horizon}}}
+$\\[34pt]
+$\displaystyle \text{with}\quad \bm z_t = {\color{cH}h}(\bm s_t)
+\qquad\text{and}\qquad
+\bm z_{t+k+1} = {\color{cD}d}\bigl(\bm z_{t+k},\, \bm a_{t+k}\bigr)$
+\end{tabular}
+\end{document}
+

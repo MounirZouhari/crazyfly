@@ -1,0 +1,19 @@
+<section id="act" class="numbered cool">
+<h2><span class="lbl">How it acts:</span> imagine a few futures, pick the best</h2>
+<div class="figure-col">
+<img class="fade" src="/_blob/8c12091dae2c3aa312f6220f82f23db7" alt="The drone now, on the left, with several imagined futures fanning out. Each future is 3 imagined steps (0.06 seconds): the dynamics network d predicts where the drone goes and the reward network R guesses the reward of each step; after that, a dashed line where the value network Q guesses all the reward still to come. Example scores: plus 3.0, plus 2.2, plus 0.9, and one that crashes. The best plan, scoring plus 4.6, heads towards the target and is highlighted: its first action is sent." style="--i:0; width:1480px; height:444px; object-fit:contain; margin-bottom:20px">
+<img class="fade" src="/_blob/fff19193883022c51acaa2cc23eba49d" alt="The best action sequence is the argmax over action sequences of: the sum for k from 0 to H minus 1 of gamma to the k times R of z t plus k and a t plus k, the reward it imagines step by step, plus gamma to the H times Q of z t plus H and a t plus H, everything after the horizon. With z t equal to h of s t, and z t plus k plus 1 equal to d of z t plus k and a t plus k." style="--i:1; width:862px; height:183px; object-fit:contain">
+</div>
+<p class="foot-left">Scores in the picture are an example. H = 3 is the horizon; h is the encoder that turns the state into a short code z.</p>
+<aside>(45 s)
+
+This is how TD-MPC2 picks each command.
+
+The drone is here, now. It imagines a handful of possible futures. Each one is three small steps, 0.06 seconds: its learned model d moves the drone forward in its head, and R guesses the reward of each step. After those three steps, Q guesses all the reward that would still come, the dashed part. That is why a short look-ahead is enough.
+
+Each future gets a score. Here the orange one scores best, so it is chosen. But only its first action is sent to the drone, and 0.02 seconds later it does the whole thing again from where the drone really is.
+
+The formula is exactly this: the imagined rewards for H equals 3 steps, plus Q for the rest. h is just the encoder that turns what it senses into a short code z.
+
+In practice it tries 64 to 128 plans and refines the best ones a few times. The scores in the picture are an example.</aside>
+</section>

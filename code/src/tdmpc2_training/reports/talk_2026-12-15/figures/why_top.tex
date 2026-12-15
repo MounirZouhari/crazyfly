@@ -1,0 +1,25 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  blk/.style={rounded corners=4pt, minimum width=1.0cm, minimum height=0.75cm, text=white, inner sep=2pt},
+  ar/.style={-{Stealth[length=8pt]}, line width=1.4pt, ink}]
+\fill[paper] (0,3.9) rectangle (22,7.7);
+\fill[white, rounded corners=10pt] (0.1,4.0) rectangle (10.7,7.6);
+\node[ink, font=\bfseries, anchor=west] at (0.5,7.1) {PPO, the lab's previous method};
+\node[ink, font=\Large] (s1) at (1.6,5.6) {$\bm s_t$};
+\node[blk, fill=muted, minimum width=2.6cm] (p1) at (5.2,5.6) {policy $\pi$};
+\node[real, font=\Large] (a1) at (8.9,5.6) {$\bm a_t$};
+\draw[ar] (s1) -- (p1); \draw[ar] (p1) -- (a1);
+\node[muted, font=\small, anchor=west] at (0.5,4.45) {a reflex: what it sees goes straight to an action};
+\fill[white, rounded corners=10pt] (11.3,4.0) rectangle (21.9,7.6);
+\node[ink, font=\bfseries, anchor=west] at (11.7,7.1) {TD-MPC2};
+\node[ink, font=\Large] (s2) at (12.3,5.6) {$\bm s_t$};
+\node[blk, fill=cH] (h2) at (13.55,5.6) {$h$};
+\node[blk, fill=sim, minimum width=3.9cm, align=center] (im) at (16.45,5.6) {imagine with $d, R, Q$};
+\node[blk, fill=ink, minimum width=1.9cm] (pl) at (19.7,5.6) {plan};
+\node[real, font=\Large] (a2) at (21.35,5.6) {$\bm a_t$};
+\draw[ar] (s2) -- (h2); \draw[ar] (h2) -- (im); \draw[ar] (im) -- (pl); \draw[ar] (pl) -- (a2);
+\node[muted, font=\small, anchor=west] at (11.7,4.45) {learns how the drone moves, looks 0.06 s ahead};
+\end{tikzpicture}
+\end{document}

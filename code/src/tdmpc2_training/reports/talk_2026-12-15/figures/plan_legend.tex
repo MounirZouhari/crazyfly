@@ -1,0 +1,14 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\color{ink}\renewcommand{\arraystretch}{1.5}%
+\begin{tabular}{@{}r@{\hspace{10pt}}l@{\hspace{44pt}}r@{\hspace{10pt}}l@{}}
+${\color{cH}h}$ & \textbf{encoder}\ \ {\color{muted}turns what it senses into a code $\bm z$} &
+${\color{cQ}Q}$ & \textbf{value}\ \ {\color{muted}predicts all the reward after that}\\
+${\color{cD}d}$ & \textbf{dynamics}\ \ {\color{muted}predicts the next $\bm z$ after an action} &
+$H=3$ & \textbf{horizon}\ \ {\color{muted}how far it imagines: 0.06 s}\\
+${\color{cR}R}$ & \textbf{reward}\ \ {\color{muted}predicts the reward of one step} &
+${\color{sim}\gamma}=0.99$ & \textbf{discount}\ \ {\color{muted}later reward counts a bit less}\\
+\end{tabular}
+\end{document}
+

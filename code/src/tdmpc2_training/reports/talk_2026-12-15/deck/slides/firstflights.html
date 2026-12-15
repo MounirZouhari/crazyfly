@@ -1,0 +1,18 @@
+<section id="firstflights" class="numbered">
+<h2><span class="lbl">First flights:</span> it bounced, and the logs showed why</h2>
+<div style="display:flex; gap:64px; align-items:center">
+<div class="goal-list" style="width:660px; flex:none">
+<div class="gi first rise" style="--i:0"><p class="gn">1</p><div><h3>It flew, but bounced</h3><p>Up and down by 10 to 15 cm, thrust slamming between 0 and max. About 9 to 12 cm from the target.</p></div></div>
+<div class="gi rise" style="--i:1"><p class="gn">2</p><div><h3>The logs: a delay</h3><p>The real drone turns 80 ms after a command. The simulator turned after 20 ms.</p></div></div>
+<div class="gi rise" style="--i:2"><p class="gn">3</p><div><h3>Confirmed in simulation</h3><p>Add 60 ms of delay to the simulator, and the same bouncing appears.</p></div></div>
+</div>
+<img class="fade" src="/_blob/443decb78bea2fb15f3497fb6bd9230d" alt="Timeline: a turn command is sent at 0 milliseconds. In the simulator the drone turns after 20 milliseconds. On the real drone it turns after 80 milliseconds, while 3 more commands are sent meanwhile. In the simulator with 60 milliseconds of added delay it also turns after 80 milliseconds, and bounces too. The brain sends a new command every 20 milliseconds." style="--i:1;width:940px;height:578px;object-fit:contain;transform:translate(0, -2px)">
+</div>
+<aside>(40 s)
+
+First day in the lab. The model I flew was the medium one, trained with at most one step of delay. It flew, but it bounced: up and down by 10 to 15 centimetres, with the thrust slamming between zero and maximum. It stayed about 9 to 12 centimetres from the target.
+
+So I went through the flight logs and compared the turn commands I sent with the turn the drone’s gyroscope measured. The timeline shows the answer. In the simulator, the drone turns 20 milliseconds after a command. On the real drone, 80 milliseconds. The brain sends a command every 20 milliseconds, so by the time the drone reacts, it has already sent three more. It keeps correcting something that is about to happen anyway, so it over-corrects and bounces.
+
+To check, I added 60 milliseconds of delay to the simulator: it then reacted after 80 milliseconds too, and the same bouncing appeared in simulation.</aside>
+</section>

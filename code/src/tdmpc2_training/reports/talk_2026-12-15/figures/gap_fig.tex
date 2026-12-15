@@ -1,0 +1,35 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[paper] (0,0) rectangle (22,8.0);
+% y = 1.7 + 0.42 * cm  (0..13 cm)
+\foreach \v in {2,4,6,8,10,12} { \draw[rule, line width=0.5pt] (1.6,{1.7+0.42*\v}) -- (21.8,{1.7+0.42*\v}); \node[muted, font=\small, anchor=east] at (1.45,{1.7+0.42*\v}) {\v}; }
+\draw[muted, line width=1pt] (1.6,1.7) -- (21.8,1.7); \node[muted, font=\small, anchor=east] at (1.45,1.7) {0};
+\node[ink, font=\bfseries, anchor=west] at (0.1,7.75) {Hovering: median distance from the target (cm), lower is better};
+% legend
+\fill[sim] (7.6,6.95) rectangle (8.0,7.25); \node[ink, font=\small, anchor=west] at (8.1,7.1) {simulation};
+\fill[lightblue] (10.6,6.95) rectangle (11.0,7.25); \node[ink, font=\small, anchor=west] at (11.1,7.1) {simulation + the lab's delay (60 to 80 ms)};
+\fill[real] (19.0,6.95) rectangle (19.4,7.25); \node[ink, font=\small, anchor=west] at (19.5,7.1) {real drone};
+% group 1: first model
+\fill[sim] (2.6,1.7) rectangle (4.0,{1.7+0.42*1.1}); \node[sim, font=\bfseries] at (3.3,{1.7+0.42*1.1+0.35}) {1.1};
+\fill[lightblue] (4.2,{1.7+0.42*6.2}) rectangle (5.6,{1.7+0.42*12.5}); \fill[lightblue, opacity=0.35] (4.2,1.7) rectangle (5.6,{1.7+0.42*6.2});
+\node[ink, font=\small\bfseries] at (4.9,{1.7+0.42*12.5+0.35}) {6 to 12.5};
+\fill[real] (5.8,1.7) rectangle (7.2,{1.7+0.42*8.8}); \node[real, font=\bfseries] at (6.5,{1.7+0.42*8.8+0.35}) {8.8};
+\node[ink, font=\small\bfseries, align=center, anchor=north] at (4.9,1.55) {first model\\(practised up to 20 ms of delay)};
+\node[real, font=\small\bfseries, align=left, anchor=west] at (7.4,{1.7+0.42*5.0}) {8 times worse\\on the real drone};
+% group 2: retrained
+\fill[sim] (9.6,1.7) rectangle (11.0,{1.7+0.42*1.2}); \node[sim, font=\bfseries] at (10.3,{1.7+0.42*1.2+0.35}) {1.2};
+\fill[lightblue] (11.2,{1.7+0.42*1.3}) rectangle (12.6,{1.7+0.42*1.7}); \fill[lightblue, opacity=0.35] (11.2,1.7) rectangle (12.6,{1.7+0.42*1.3});
+\node[ink, font=\small\bfseries] at (11.9,{1.7+0.42*1.7+0.35}) {1.3 to 1.7};
+\fill[real] (12.8,1.7) rectangle (14.2,{1.7+0.42*1.3}); \node[real, font=\bfseries] at (13.5,{1.7+0.42*1.3+0.35}) {1.3};
+\node[ink, font=\small\bfseries, align=center, anchor=north] at (11.9,1.55) {retrained\\(practised up to 80 ms of delay)};
+\node[real, font=\small\bfseries, align=center] at (11.9,{1.7+0.42*4.4}) {same as\\in simulation};
+% group 3: best sim model
+\fill[sim] (16.6,1.7) rectangle (18.0,{1.7+0.42*0.9}); \node[sim, font=\bfseries] at (17.3,{1.7+0.42*0.9+0.35}) {0.9};
+\draw[muted, line width=1.2pt, dashed] (18.2,1.7) rectangle (21.75,4.1);
+\node[muted, font=\small, align=center] at (19.97,2.9) {not flown: too slow\\(70 ms per command)};
+\node[ink, font=\small\bfseries, align=center, anchor=north] at (18.9,1.55) {best simulation model\\(width 512)};
+\end{tikzpicture}
+\end{document}
+

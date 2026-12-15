@@ -1,0 +1,12 @@
+<section id="curves" class="numbered cool">
+<h2><span class="lbl">How the final model learned:</span> the reward, step by step</h2>
+<img class="fade" src="/_blob/903a53caca639edd1d10e80c98ed1c86" alt="Left: reward per test flight while it learns, 10 runs, line is the average and band the range: it starts near minus 1, a crash, climbs past 5 by 75 thousand steps and ends at about 6.2, near perfect, by 1 million. Right: reward per step inside one 10-second flight, average over 10 runs, after 100 thousand, 300 thousand and 1 million steps of training: an early peak of up to 0.03 for closing the distance in the first half second, highest after 1 million steps, then a flat line near 0.011, the best possible while hovering." style="width:1664px; height:572px; object-fit:contain">
+<p class="rise" style="--i:1; margin-top:24px; color:#0F1B2D">Left: it learns fast, then polishes. Right: trained longer, it closes the gap faster and then holds the target.</p>
+<aside>(40 s)
+
+Two views of the reward for the final model, averaged over ten runs.
+
+Left, the usual reinforcement learning curve: reward per test flight as it practises. A crash is about minus one, a perfect flight about six. It passes five within the first hundred thousand steps, then spends the rest of training polishing, ending at about 6.2.
+
+Right, the plot Professor Bellinger asked for: the reward at each moment inside one 10-second flight. The early peak is the drone flying towards the target and earning points for every metre it closes. After that it holds the target, right at the best possible hovering reward of 0.011 per step. With more training, grey to blue, the early peak gets higher, because it closes the gap faster, and the hover line sits a little higher.</aside>
+</section>

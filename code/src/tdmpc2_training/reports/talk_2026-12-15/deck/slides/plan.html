@@ -1,0 +1,17 @@
+<section id="plan" class="numbered cool">
+<h2><span class="lbl">How it decides:</span> pick the actions with the best imagined future</h2>
+<div class="figure-col" style="flex:1; justify-content:center">
+<img class="fade" src="/_blob/fff19193883022c51acaa2cc23eba49d" alt="The best action sequence a star from t to t plus H is the argmax over action sequences of: the sum for k from 0 to H minus 1 of gamma to the k times R of z t plus k and a t plus k, the reward it imagines step by step, plus gamma to the H times Q of z t plus H and a t plus H, everything after the horizon. With z t equal to h of s t, and z t plus k plus 1 equal to d of z t plus k and a t plus k." style="--i:0; width:1194px; height:253px; object-fit:contain; margin-bottom:56px">
+<img class="fade" src="/_blob/636b80f38e035834b6841e637e1eb3ca" alt="Legend. h, encoder: turns what it senses into a code z. d, dynamics: predicts the next z after an action. R, reward: a learned copy of the real reward. Q, value: predicts all the reward after that. H equals 3, horizon: how far it imagines, 0.06 seconds. Gamma equals 0.99, discount: later reward counts a bit less." style="--i:1; width:1355px; height:133px; object-fit:contain; margin-bottom:48px">
+<p class="foot fade" style="--i:2">Only the first action is sent. 0.02 s later it plans again from where the drone really is.</p>
+</div>
+<aside>(40 s)
+
+Here is the planning step as one formula. This is not the reward itself: R here is the network’s learned copy of the reward from two slides ago.
+
+At every step it looks for the action sequence with the best score. The score has two parts. In green, the reward it imagines for the next H steps, using its own model: h turns what it senses into the code z, d predicts the next z after each action, and R predicts each step’s reward. In purple, Q: one number for everything after the horizon.
+
+H is 3, so it only imagines 0.06 seconds ahead. That is enough because Q covers the rest. Gamma, 0.99, makes later reward count slightly less.
+
+And it never executes the whole plan: it sends only the first action, then plans again 0.02 seconds later from where the drone really is. That is what lets it correct itself all the time.</aside>
+</section>

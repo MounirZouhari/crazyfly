@@ -1,0 +1,83 @@
+{
+  "v": 5,
+  "attachments": {},
+  "cover": "cover",
+  "createdOnFiles": {
+    "at": "2026-12-15T05:58:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "faces": {
+    "ibm-plex-sans": {
+      "family": "IBM Plex Sans",
+      "href": "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    },
+    "source-serif-4": {
+      "family": "Source Serif 4",
+      "href": "https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&display=swap"
+    }
+  },
+  "format": {
+    "shared": [
+      "project/deck.css"
+    ],
+    "v": 1
+  },
+  "lists": "css",
+  "order": [
+    "cover",
+    "goal",
+    "method",
+    "rl",
+    "task",
+    "act",
+    "learn",
+    "decide",
+    "starts",
+    "decay",
+    "commands",
+    "worlds",
+    "knobs",
+    "speed",
+    "final",
+    "curves",
+    "planners",
+    "ppo",
+    "bridge",
+    "lab",
+    "firstflights",
+    "retrained",
+    "moves",
+    "versions",
+    "flownvsbest",
+    "gap",
+    "limits"
+  ],
+  "sections": {
+    "s1": {
+      "description": "The goal of the project and how the semester's work was organised.",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "What reinforcement learning and TD-MPC2 are, and why TD-MPC2 fits this task.",
+      "start": "rl"
+    },
+    "s3": {
+      "description": "What made it work in simulation: how changes were judged, and the changes that mattered.",
+      "start": "decide"
+    },
+    "s4": {
+      "description": "The final simulation model, how big a planner fits the laptop, and the comparison with the lab's PPO.",
+      "start": "final"
+    },
+    "s5": {
+      "description": "The real drone: setup, the delay found in the logs, retraining, bigger moves, and how well the simulator predicted it.",
+      "start": "bridge"
+    },
+    "s6": {
+      "description": "Limitations and next steps.",
+      "start": "limits"
+    }
+  },
+  "title": "Teaching a tiny drone to hover (CSI4900 final talk, v3)"
+}

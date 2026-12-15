@@ -1,0 +1,9 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\color{ink}\begin{tabular}{@{}l@{}}
+$\displaystyle \bm a_t = \bigl(\;{\color{real}T},\ \ {\color{real}\omega^{\mathrm{cmd}}_{x},\ \omega^{\mathrm{cmd}}_{y},\ \omega^{\mathrm{cmd}}_{z}}\;\bigr)\ \in\ [-1,1]^4$\\[10pt]
+{\small\color{muted}{\color{real}$T$ thrust},\ \ {\color{real}$\omega^{\mathrm{cmd}}$ how fast to turn}, up to $\pm 2$ rad/s}\\[3pt]
+{\small\color{muted}the drone's own controller turns these into motor speeds, 500 times a second}
+\end{tabular}
+\end{document}

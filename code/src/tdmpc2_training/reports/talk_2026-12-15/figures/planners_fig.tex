@@ -1,0 +1,25 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[paper] (0,0) rectangle (22,7.6);
+% x = 2.6 + 6.82*(log10(ms) + 0.699); y = 1.2 + 0.22*(percent - 50)
+\fill[real, opacity=0.08] (16.24,1.2) rectangle (21.6,6.9);
+\draw[real, line width=1.6pt, dashed] (16.24,1.2) -- (16.24,6.9);
+\node[real, font=\small\bfseries, align=left, anchor=south west] at (16.4,1.35) {too slow: the drone needs\\a command every 20 ms};
+\foreach \v in {55,60,65,70,75} { \draw[rule, line width=0.5pt] (2.6,{1.2+0.22*(\v-50)}) -- (21.6,{1.2+0.22*(\v-50)}); \node[muted, font=\small, anchor=east] at (2.45,{1.2+0.22*(\v-50)}) {\v\%}; }
+\draw[muted, line width=1pt] (2.6,1.2) -- (21.6,1.2); \node[muted, font=\small, anchor=east] at (2.45,1.2) {50\%};
+\foreach \t/\x in {0.3/3.80, 1/7.37, 3/10.62, 10/14.19, 20/16.24, 30/17.44, 100/21.0} { \draw[muted] (\x,1.2) -- (\x,1.05); \node[muted, font=\small] at (\x,0.75) {\t\,ms}; }
+\node[muted, font=\small] at (12.1,0.25) {time per command on my laptop (log scale)};
+\node[ink, font=\bfseries, anchor=west] at (0.1,7.3) {Hard-test success against thinking time};
+% points
+\fill[muted] (3.80,1.86) circle (0.17); \node[muted, font=\small, anchor=west] at (4.05,1.86) {width 128, no planner};
+\fill[muted] (3.80,2.96) circle (0.17); \node[muted, font=\small, anchor=west] at (4.05,2.96) {width 256, no planner};
+\fill[muted] (12.86,2.96) circle (0.17); \node[muted, font=\small, anchor=south] at (12.86,3.15) {width 128, small};
+\fill[muted] (15.29,2.52) circle (0.17); \node[muted, font=\small, anchor=north] at (15.29,2.3) {width 128, full};
+\fill[muted] (17.39,2.96) circle (0.17); \node[muted, font=\small, anchor=west] at (17.6,2.96) {width 256, full};
+\fill[sim] (19.94,6.04) circle (0.2); \node[sim, font=\small\bfseries, anchor=east] at (19.7,6.04) {width 512, full: best, but 70 ms};
+\fill[real] (15.01,3.40) circle (0.22); \node[real, font=\small\bfseries, anchor=south east] at (14.9,3.55) {width 256, small: flown};
+\end{tikzpicture}
+\end{document}
+

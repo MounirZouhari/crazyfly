@@ -1,0 +1,14 @@
+<section id="commands" class="numbered">
+<h2><span class="lbl">Biggest win:</span> send turn speeds, not twisting forces</h2>
+<img class="fade" src="/_blob/f22eef7f7f869e8b589652449bcab898" alt="Left: before, in the lab’s setup also used by PPO, the brain sent twisting forces straight to the 4 motors, 50 times a second, with nothing correcting in between. Now, like the real Crazyflie, the brain sends a turn speed plus thrust to a built-in controller that checks the gyro 500 times a second and drives the 4 motors. Right: test flights passed, same model, same training, 10 runs, twisting forces versus turn speeds: normal tests 90 versus 99.7 percent; wind 2 metres per second 3 versus 100; gust 6 metres per second 15 versus 100; everything at once 8 versus 77." style="width:1664px; height:560px; object-fit:contain">
+<p class="rise" style="--i:1; margin-top:24px; color:#0F1B2D">Like a thermostat: the brain sets the target, the controller keeps correcting. And it is what the real drone accepts over the radio.</p>
+<aside>(45 s)
+
+This was the biggest single change.
+
+Before, in the lab’s setup, which the lab’s PPO also used, the brain sent four numbers straight to the simulated drone: a total thrust and three twisting forces, one per axis. 50 times a second, and nothing corrected anything in between. If a gust hit, the drone had to wait for the next command. And the real Crazyflie does not even accept twisting forces over the radio.
+
+Now it works like the real Crazyflie. The brain only says: turn this fast, with this much thrust. The drone’s built-in controller, which I copied from the Crazyflie firmware, checks the gyroscope 500 times a second and adjusts the motors to hit that target. Like a thermostat: you set the temperature, it keeps correcting by itself. It is also the command the real Crazyflie accepts over the radio, so this was needed for the real flights anyway.
+
+Same model, same training, ten runs each. Normal tests: 90 to almost 100 percent. In 2 metres per second of wind: from 3 percent to 100. With everything thrown at it at once: 8 to 77.</aside>
+</section>

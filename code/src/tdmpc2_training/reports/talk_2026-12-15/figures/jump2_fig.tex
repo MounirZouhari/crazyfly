@@ -1,0 +1,16 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[paper] (0,0) rectangle (12.6,7.0);
+\node[ink, font=\bfseries, anchor=west] at (0.1,6.7) {Jump: the target moves 0.5 m, then back};
+\begin{scope}[shift={(1.7,1.2)}, x=1.06cm, y=9.0cm]
+  \foreach \v in {0,0.25,0.5} { \draw[rule, line width=0.5pt] (-1,\v) -- (9,\v); \node[muted, font=\small, anchor=east] at (-1.08,\v) {\v\,m}; }
+  \draw[ink, line width=1.6pt, dashed] plot file {jump_tgt.dat};
+  \draw[real, line width=3.0pt, line join=round] plot file {jump_x.dat};
+  \node[ink, font=\small, anchor=south] at (3.5,0.51) {target point};
+  \node[real, font=\small\bfseries, anchor=north] at (3.5,0.475) {real drone};
+  \foreach \t in {0,2,4,6,8} { \node[muted, font=\small] at (\t,-0.06) {\t\,s}; }
+\end{scope}
+\end{tikzpicture}
+\end{document}

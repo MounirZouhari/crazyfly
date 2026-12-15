@@ -1,0 +1,17 @@
+<section id="learn" class="numbered">
+<h2><span class="lbl">How it learns:</span> compare each guess with what really happened</h2>
+<div style="display:flex; gap:40px; align-items:center">
+<img class="fade" src="/_blob/fc842c0522d7c93e30a461700c9267a8" alt="The drone at step t. A grey arrow goes to where it really was at t plus 1; a dashed blue arrow goes to the network’s guess for t plus 1, drawn faded. An orange double arrow between them is the error. Shrink the error: adjust the network a little." style="--i:0; width:678px; height:404px; object-fit:contain; flex-shrink:0">
+<img class="fade" src="/_blob/878abe7bb7910dd5c9793a1084632fb2" alt="Table. Dynamics d guesses the next state, checked against what really happened next. Reward R guesses the reward of a step, checked against the real reward. Value Q guesses all the reward still to come, checked against the real reward plus gamma times Q one step later. Policy pi guesses a good action instantly, checked against the actions Q rates highest." style="--i:1; width:944px; height:244px; object-fit:contain">
+</div>
+<p class="rise" style="--i:2; margin-top:44px; color:#0F1B2D">During training, every step is saved in a replay memory: where it was, what it did, the reward, where it ended up. The networks keep studying random short pieces of it. On the real drone nothing is saved or learned: the trained model is fixed.</p>
+<aside>(40 s)
+
+And this is how it learns. The idea is simple: every network makes a guess, and we check the guess against what really happened.
+
+The picture is for the dynamics network d. At step t it guesses where the drone will be next. Then we see where it really went. The gap between the two is the error, and training nudges the network to make that gap smaller.
+
+The table does the same for the others. R guesses the reward and is checked against the real reward. Q guesses all the reward still to come; we check it against the real reward plus Q’s own guess one step later. And the policy pi learns to give, instantly, the actions that Q rates highest. Pi also suggests some of the plans.
+
+All of this uses a replay memory: every step it has flown is kept and replayed many times in small pieces.</aside>
+</section>

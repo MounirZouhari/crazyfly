@@ -1,0 +1,13 @@
+<section id="tdmpc2" class="numbered">
+<h2><span class="lbl">TD-MPC2:</span> act by imagining, learn from every flight</h2>
+<img class="fade" src="/_blob/e26ed9fb75797ec993cf58ab2ee91bc0" alt="Full TD-MPC2 picture in two bands. Acting: the drone (simulator or real) sends its state s t to the encoder h, which gives the code z t. In the imagination, the dynamics network d takes z and an action and predicts the next z, three steps ahead (H equals 3, 0.06 seconds); R predicts the reward of each step and Q the value at the end. The planner (MPPI) tries 64 to 128 action plans, scores each as the sum of r hat plus Q, keeps the best and refines them; the policy pi suggests some plans. Only the first action a t is sent to the drone, every 0.02 seconds. Learning: every step is stored in a replay memory; short pieces of real flights are sampled to train every network: h and d so the predicted next z matches the real next state, R so the predicted reward matches the real reward, Q so it equals the reward plus gamma Q one step later, and pi to suggest actions that Q rates highly. The better networks go back into the imagination." style="width:1640px; height:664px; object-fit:contain">
+<aside>(50 s)
+
+Here is the whole of TD-MPC2. It has two halves that run together.
+
+Top, acting, every 0.02 seconds. The drone sends what it senses. The encoder h turns it into a short code z. Then it imagines: the dynamics network d predicts the next z for an action, three steps ahead, 0.06 seconds. R predicts the reward of each step, and Q, the value, estimates everything after. The planner tries 64 to 128 action plans this way, keeps the best and refines them. The policy pi, a fast network, suggests some of the plans. Only the first action goes to the drone.
+
+Bottom, learning. Every step is stored in a replay memory. The networks are trained on short pieces of real flights: d must predict the real next state, R the real reward, Q must agree with the reward plus Q one step later, and pi learns to suggest actions Q likes. The better networks go straight back into the imagination.
+
+The H equals 3 is the horizon: how far it looks ahead.</aside>
+</section>

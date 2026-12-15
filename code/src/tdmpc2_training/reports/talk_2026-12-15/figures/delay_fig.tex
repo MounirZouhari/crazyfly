@@ -1,0 +1,24 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[paper] (0,0) rectangle (12.4,7.8);
+\node[ink, font=\bfseries, anchor=west] at (0.1,7.5) {When does the drone react to a turn command?};
+\begin{scope}[shift={(1.0,1.35)}, x=0.044cm, y=7.2cm]
+  \draw[muted, line width=1pt] (0,0) -- (240,0);
+  \foreach \m in {0,40,80,120,160,200,240} { \draw[muted] (\m,0) -- (\m,-0.02); \node[muted, font=\small, anchor=north] at (\m,-0.025) {\m}; }
+  \draw[rule, line width=0.5pt, dashed] (20,0) -- (20,0.72);
+  \draw[rule, line width=0.5pt, dashed] (80,0) -- (80,0.72);
+  \begin{scope}
+    \clip (-5,0) rectangle (245,0.8);
+    \draw[sim, line width=2.6pt, line join=round] plot file {xc_sim.dat};
+    \draw[cQ, line width=2.2pt, dashed, line join=round] plot file {xc_simlag.dat};
+    \draw[real, line width=3.4pt, line join=round] plot file {xc_real.dat};
+  \end{scope}
+  \node[sim, font=\small\bfseries, anchor=west] at (26,0.64) {simulator: reacts after 20 ms};
+  \node[real, font=\small\bfseries, anchor=west] at (98,0.38) {real drone: after 80 ms};
+  \node[cQ, font=\small\bfseries, anchor=west, align=left] at (98,0.56) {simulator + 60 ms added: 80 ms};
+\end{scope}
+\node[muted, font=\small] at (6.3,0.3) {milliseconds after the command (averaged over all logged flights)};
+\end{tikzpicture}
+\end{document}

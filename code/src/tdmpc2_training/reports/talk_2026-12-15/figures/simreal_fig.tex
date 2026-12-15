@@ -1,0 +1,28 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[paper] (0,0) rectangle (22,8.0);
+\node[sim, font=\small\bfseries, anchor=west] at (9.0,7.7) {blue bar: what the simulator predicted at the real delay};
+\node[real, font=\small\bfseries, anchor=west] at (9.0,7.2) {orange dot: what the real drone did};
+% each row: its own scale from 0 to max over x 9.0 .. 19.0
+\foreach \i/\lab/\unit/\mx/\lo/\hi/\real/\verdict in {
+  0/{Hover error, first model}/{cm}/15/6.2/12.5/8.8/{inside},
+  1/{Hover error, retrained model}/{cm}/3/1.3/1.7/1.3/{inside},
+  2/{Jump 0.5 m: time to arrive}/{s}/1.5/0.8/1.1/1.0/{inside},
+  3/{Jump 0.5 m: top speed}/{m/s}/1.5/0.9/1.0/0.8/{a bit slower},
+  4/{Jump: error while holding after}/{cm}/3/1.7/1.7/0.9/{better},
+  5/{Following a slow object}/{cm}/6/2.9/3.0/3.7/{a bit worse}} {
+  \pgfmathsetmacro{\y}{6.35-\i*1.05}
+  \node[ink, font=\small\bfseries, anchor=east] at (8.6,\y) {\lab};
+  \draw[rule, line width=1pt] (9.0,\y) -- (19.0,\y);
+  \draw[muted] (9.0,{\y-0.1}) -- (9.0,{\y+0.1}); \draw[muted] (19.0,{\y-0.1}) -- (19.0,{\y+0.1});
+  \node[muted, font=\small, anchor=north] at (9.0,{\y-0.12}) {0};
+  \node[muted, font=\small, anchor=north] at (19.0,{\y-0.12}) {\mx\ \unit};
+  \fill[sim, opacity=0.55, rounded corners=2pt] ({9.0+10*\lo/\mx-0.07},{\y-0.2}) rectangle ({9.0+10*\hi/\mx+0.07},{\y+0.2});
+  \fill[real] ({9.0+10*\real/\mx},\y) circle (0.19);
+  \node[ink, font=\small, anchor=west] at (19.4,\y) {\verdict};
+}
+\end{tikzpicture}
+\end{document}
+

@@ -1,0 +1,21 @@
+<section id="reward" class="numbered">
+<h2><span class="lbl">The reward:</span> what the drone scores at every step</h2>
+<img class="fade" src="/_blob/849b697dd22cc0e4b301a0b561509765" alt="The reward at step t: 0.001 for still flying, plus 0.01 times 1 minus tanh of d t for being close to the target, plus d t minus 1 minus d t, the metres it got closer, minus 1 for a crash; where d t is the distance between the drone position p t and the target p star." style="--i:0; width:1441px; height:108px; object-fit:contain; margin-bottom:56px">
+<div style="display:flex; gap:72px; align-items:center">
+<img class="fade" src="/_blob/1849fea3b0a8069669c796592f8aa72d" alt="Plot of points per step while flying against the distance to the target, from 0 to 2 metres: 0.011 at the target, falling smoothly to about 0.002 at 2 metres." style="--i:1; width:748px; height:466px; object-fit:contain; flex-shrink:0">
+<div class="goal-list">
+<div class="gi first rise" style="--i:2"><div><h3>The closer, the more points</h3><p>Up to 0.011 per step at the target, and it fades with distance.</p></div></div>
+<div class="gi rise" style="--i:3"><div><h3>A crash ends the flight</h3><p>Lower than 5 cm, or 2 m further away than where it started: −1.</p></div></div>
+<div class="gi rise" style="--i:4"><div><h3>What a flight scores</h3><p>A perfect 10 s flight: about 6. A crash right away: about −1.</p></div></div>
+</div>
+</div>
+<aside>(35 s)
+
+This is the reward, the lab’s, unchanged. At every step the drone gets four things.
+
+A tiny 0.001 for still flying. Up to 0.01 for being close to the target: the curve on the left, highest at the target and fading with distance. Plus the metres it got closer during that step, which pulls it towards the target from far away. And minus one if it crashes, which means going below 5 centimetres or drifting 2 metres further than where it started. That also ends the flight.
+
+So a perfect 10-second flight scores about 6, and a crash right away about minus one. That is why the training curves go from minus one up to about six.
+
+TD-MPC2’s reward network R, on the next slide, learns to predict exactly this.</aside>
+</section>

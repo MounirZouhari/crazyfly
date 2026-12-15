@@ -1,0 +1,43 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  blk/.style={rounded corners=4pt, minimum width=1.0cm, minimum height=0.75cm, text=white, inner sep=2pt},
+  ar/.style={-{Stealth[length=8pt]}, line width=1.4pt, ink}]
+\fill[paper] (0,0) rectangle (22,7.7);
+% PPO card
+\fill[white, rounded corners=10pt] (0.1,4.0) rectangle (10.7,7.6);
+\node[ink, font=\bfseries, anchor=west] at (0.5,7.1) {PPO, the lab's previous method};
+\node[ink, font=\Large] (s1) at (1.6,5.6) {$\bm s_t$};
+\node[blk, fill=muted, minimum width=2.6cm] (p1) at (5.2,5.6) {policy $\pi$};
+\node[real, font=\Large] (a1) at (8.9,5.6) {$\bm a_t$};
+\draw[ar] (s1) -- (p1); \draw[ar] (p1) -- (a1);
+\node[muted, font=\small, anchor=west] at (0.5,4.45) {a reflex: what it sees goes straight to an action};
+% TD-MPC2 card
+\fill[white, rounded corners=10pt] (11.3,4.0) rectangle (21.9,7.6);
+\node[ink, font=\bfseries, anchor=west] at (11.7,7.1) {TD-MPC2};
+\node[ink, font=\Large] (s2) at (12.3,5.6) {$\bm s_t$};
+\node[blk, fill=cH] (h2) at (13.55,5.6) {$h$};
+\node[blk, fill=sim, minimum width=3.9cm, align=center] (im) at (16.45,5.6) {imagine with $d, R, Q$};
+\node[blk, fill=ink, minimum width=1.9cm] (pl) at (19.7,5.6) {plan};
+\node[real, font=\Large] (a2) at (21.35,5.6) {$\bm a_t$};
+\draw[ar] (s2) -- (h2); \draw[ar] (h2) -- (im); \draw[ar] (im) -- (pl); \draw[ar] (pl) -- (a2);
+\node[muted, font=\small, anchor=west] at (11.7,4.45) {learns how the drone moves, looks 0.06 s ahead};
+% chart
+\node[ink, font=\bfseries, anchor=west] at (0.2,3.35) {Practice before the first hover within 10 cm};
+\node[muted, font=\small, anchor=east] at (21.8,3.35) {steps, log scale; bars = range over runs};
+\draw[rule, line width=0.8pt] (4.0,0.95) -- (21.5,0.95);
+\foreach \x/\l in {4.0/10k, 8.375/100k, 12.75/1M, 17.125/10M, 21.5/100M} {
+  \draw[muted] (\x,0.95) -- (\x,0.8); \node[muted, font=\small] at (\x,0.45) {\l};
+  \draw[rule, dashed, line width=0.5pt] (\x,0.95) -- (\x,2.85);
+}
+\node[ink, font=\bfseries, anchor=east] at (3.7,2.35) {TD-MPC2};
+\node[ink, font=\bfseries, anchor=east] at (3.7,1.5) {PPO};
+\fill[sim, rounded corners=3pt] (8.47,2.1) rectangle (9.44,2.6);
+\fill[muted, rounded corners=3pt] (16.67,1.25) rectangle (18.41,1.75);
+\node[sim, font=\small\bfseries, anchor=west] at (9.6,2.35) {105k to 175k};
+\node[muted, font=\small\bfseries, anchor=east] at (16.5,1.5) {7.9M to 19.7M};
+\node[real, font=\bfseries, anchor=west, fill=paper, inner sep=2pt] at (12.3,2.35) {about 100$\times$ fewer steps};
+\end{tikzpicture}
+\end{document}
+

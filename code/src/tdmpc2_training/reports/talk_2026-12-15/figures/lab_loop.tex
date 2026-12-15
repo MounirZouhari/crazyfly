@@ -1,0 +1,18 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  bx/.style={rounded corners=8pt, minimum width=4.6cm, minimum height=2.5cm, align=center, inner sep=6pt},
+  ar/.style={-{Stealth[length=9pt]}, line width=1.8pt}]
+\fill[paper] (0,0) rectangle (11.6,7.8);
+\node[bx, fill=white, draw=rule, line width=1pt] (cam) at (2.55,6.1) {\textbf{OptiTrack cameras}\\[2pt]{\small\color{muted}see the markers on the drone}};
+\node[bx, fill=ink, text=ondark] (lap) at (9.05,6.1) {\textbf{My laptop}\\[2pt]{\small\color{ondarkmuted}TD-MPC2 plans each}\\[-1pt]{\small\color{ondarkmuted}command in 11 to 13 ms}};
+\node[bx, fill=real, text=white] (cf) at (2.55,1.4) {\textbf{Real Crazyflie}\\[2pt]{\small built-in controller}\\[-1pt]{\small 500 times a second}};
+\node[bx, fill=white, draw=rule, line width=1pt] (rad) at (9.05,1.4) {\textbf{Radio}\\[2pt]{\small\color{muted}thrust + turn speeds,}\\[-1pt]{\small\color{muted}50 times a second}};
+\draw[ar, ink] (cam.east) -- node[above, font=\small, ink, align=center] {position\\and tilt} (lap.west);
+\draw[ar, ink] (lap.south) -- node[right, font=\small, ink, align=left] {command} (rad.north);
+\draw[ar, ink] (rad.west) -- (cf.east);
+\draw[ar, muted, dashed] (cf.north) -- node[left, font=\small, muted, align=right] {the drone\\moves} (cam.south);
+\end{tikzpicture}
+\end{document}
+

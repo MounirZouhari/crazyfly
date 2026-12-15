@@ -1,0 +1,12 @@
+<section id="speed" class="numbered cool">
+<h2><span class="lbl">Faster training:</span> many drones practise at once</h2>
+<img class="fade" src="/_blob/da7a1786d86b31138bca28bc646862d4" alt="Line chart of hours of training per 1 million steps against the number of drones practising at the same time: 1 drone 3.51 hours, 2 drones 2.15, 4 drones 1.64, 8 drones 1.29, 16 drones 1.00, 32 drones 0.93, 64 drones 0.90, 128 drones 0.92. The sweet spot is 16 to 32 drones." style="width:1664px; height:545px; object-fit:contain">
+<p class="rise" style="--i:1; margin-top:24px; color:#0F1B2D">The GPU flies 32 drones as fast as one. The learning steps still happen one by one, so it stops improving after about 32.</p>
+<aside>(35 s)
+
+To afford about 500 training runs, training had to be faster. A GPU is thousands of small workers doing the same calculation at once, so I stacked many drones into one table: the GPU decides for all of them and moves all of them in one go.
+
+One drone took three and a half hours per million steps. Sixteen to thirty-two drones: under an hour, three and a half times faster, with the same final quality. After that it stops improving, because the learning steps still happen one after another: one learning step per new experience. That is the bottleneck that is left.
+
+And as the previous slide showed, 32 drones also scored better, because each round has more variety.</aside>
+</section>

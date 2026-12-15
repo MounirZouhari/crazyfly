@@ -1,0 +1,15 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\usepackage{array,colortbl}
+\begin{document}
+\color{ink}\renewcommand{\arraystretch}{1.9}%
+\begin{tabular}{@{}>{\raggedright}p{3.0cm}>{\raggedright}p{5.0cm}>{\raggedright\arraybackslash}p{6.3cm}@{}}
+{\small\color{muted}network} & {\small\color{muted}it guesses} & {\small\color{muted}checked against}\\[-2pt]
+\arrayrulecolor{rule}\hline
+${\color{cD}d}$\ \ \textbf{dynamics} & the next state & what really happened next\\
+${\color{cR}R}$\ \ \textbf{reward} & the reward of a step & the real reward\\
+${\color{cQ}Q}$\ \ \textbf{value} & all the reward still to come & real reward $+\ \gamma\,Q$ one step later\\
+${\color{cP}\pi}$\ \ \textbf{policy} & a good action, instantly & the actions $Q$ rates highest\\
+\end{tabular}
+\end{document}
+

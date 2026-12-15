@@ -1,0 +1,12 @@
+<section id="planners" class="numbered">
+<h2><span class="lbl">Big, small or no planner:</span> it must answer in 20 ms</h2>
+<img class="fade" src="/_blob/3d295263c4e1cf093e7b95357a2d9e6b" alt="Scatter chart of hard-test success against time per command on the laptop, log scale. Beyond 20 milliseconds is too slow, because the drone needs a command every 20 milliseconds. Width 128 no planner: 0.3 ms, 53 percent. Width 256 no planner: 0.3 ms, 58 percent. Width 128 small planner: 6.4 ms, 58 percent. Width 256 small planner, the one flown: 13.2 ms, 60 percent. Width 128 full planner: 14.5 ms, 56 percent. Width 256 full planner: 29.5 ms, 58 percent, too slow. Width 512 full planner, the best in simulation: 70 ms, 72 percent, too slow." style="width:1664px; height:575px; object-fit:contain">
+<p class="rise" style="--i:1; margin-top:24px; color:#0F1B2D">Small planner = 64 plans × 2 rounds, full = 128 × 3, none = the policy network π alone. Flown: width 256 + small planner, 13 ms, 1.1 cm.</p>
+<aside>(40 s)
+
+On the real drone the model runs on my laptop, and the drone needs a new command every 20 milliseconds. So I timed every size of model with every size of planner.
+
+No planner means the policy network answers alone: under a millisecond, but less tough. The full planner, 128 plans refined three times, is the toughest but slow. The best simulation model, width 512 with the full planner, takes about 70 milliseconds: far too slow.
+
+The sweet spot was the medium model, width 256, with a small planner of 64 plans and 2 rounds: 13 milliseconds, the best hard-test score that fits, 60 percent, and 1.1 centimetres in normal hovering. That is the one I flew. The planner matters: on the real drone, the same model without it hovered at 4.8 centimetres instead of 1.3.</aside>
+</section>

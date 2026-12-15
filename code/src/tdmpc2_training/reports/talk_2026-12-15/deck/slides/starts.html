@@ -1,0 +1,10 @@
+<section id="starts" class="numbered">
+<h2><span class="lbl">First fix:</span> random starts stop it memorising one route</h2>
+<img class="fade" src="/_blob/799cc625807d8f2c978bdb211174631e" alt="Bar chart of test flights that crashed, lower is better. Always the same start versus random starts: inside the practice area 35 percent versus 0 percent; from a corner it never practised from 82 percent versus 2 percent; from outside the area 92 percent versus 26 percent." style="width:1664px; height:545px; object-fit:contain">
+<p class="rise" style="--i:1; margin-top:24px; color:#0F1B2D">Same model size, same 1 million steps, same tests. Only the starting spots changed.</p>
+<aside>(30 s)
+
+The first problem I hit: at first every practice flight started from the same spot. The drone learned one route by heart. Started anywhere else, it crashed: 82 percent of the time from a corner it never practised from, 92 percent from outside the area.
+
+The fix was simple: start every practice flight somewhere random. Same model, same training length, same tests. Crashes dropped to almost zero inside the area and in the unseen corner, and to about a quarter outside it. From then on, every model practised from random starts.</aside>
+</section>

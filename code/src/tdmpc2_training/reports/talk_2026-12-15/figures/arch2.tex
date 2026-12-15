@@ -1,0 +1,71 @@
+\documentclass[11pt]{standalone}
+\input{colors}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  zn/.style={circle, draw=ink, line width=1.1pt, fill=white, minimum size=0.95cm, inner sep=0pt, font=\small},
+  blk/.style={rounded corners=3pt, minimum width=0.8cm, minimum height=0.62cm, text=white, inner sep=1pt},
+  ar/.style={-{Stealth[length=7pt]}, line width=1.3pt, ink},
+  card/.style={fill=white, rounded corners=6pt}]
+\fill[paper] (0,0) rectangle (22,8.9);
+% band labels and separator
+\node[sim, font=\bfseries, rotate=90] at (0.35,6.55) {ACTING};
+\node[cR, font=\bfseries, rotate=90] at (0.35,2.15) {LEARNING};
+\draw[rule, dashed, line width=1pt] (0.8,4.45) -- (21.8,4.45);
+% ---------- acting ----------
+\fill[simsoft, rounded corners=10pt] (5.8,4.85) rectangle (14.9,8.2);
+\draw[rule, fill=white, line width=1pt, rounded corners=8pt] (0.9,5.0) rectangle (3.9,8.0);
+\node[ink, font=\bfseries] at (2.4,7.45) {Drone};
+\node[muted, font=\small, align=center] at (2.4,6.5) {simulator\\or real};
+\draw[ar] (3.9,6.3) -- (4.5,6.3);
+\node[ink, font=\small] at (4.2,5.75) {$\bm s_t$};
+\node[blk, fill=cH] (h) at (4.95,6.3) {$h$};
+\node[ink, font=\bfseries, anchor=west] at (6.05,7.85) {Imagination};
+\node[sim, font=\small\bfseries, anchor=east] at (14.7,7.85) {$H=3$ steps (0.06 s)};
+\node[zn] (z0) at (6.6,6.3) {$\bm z_t$};
+\node[blk, fill=cD] (d0) at (7.8,6.3) {$d$};
+\node[zn] (z1) at (9.0,6.3) {$\bm z_{t+1}$};
+\node[blk, fill=cD] (d1) at (10.2,6.3) {$d$};
+\node[zn] (z2) at (11.4,6.3) {$\bm z_{t+2}$};
+\node[blk, fill=cD] (d2) at (12.6,6.3) {$d$};
+\node[zn] (z3) at (13.85,6.3) {$\bm z_{t+3}$};
+\draw[ar] (h) -- (z0); \draw[ar] (z0) -- (d0); \draw[ar] (d0) -- (z1); \draw[ar] (z1) -- (d1); \draw[ar] (d1) -- (z2); \draw[ar] (z2) -- (d2); \draw[ar] (d2) -- (z3);
+\foreach \x/\a in {7.8/{a_t},10.2/{a_{t+1}},12.6/{a_{t+2}}} {
+  \node[cP, font=\small] at (\x,7.3) {$\bm \a$};
+  \draw[-{Stealth[length=6pt]}, line width=1.1pt, cP] (\x,7.05) -- (\x,6.63);
+  \node[blk, fill=cR] at (\x,5.3) {$R$};
+  \draw[-{Stealth[length=6pt]}, line width=1.1pt, cR] (\x,5.97) -- (\x,5.63);
+}
+\node[blk, fill=cQ] at (13.85,5.3) {$Q$};
+\draw[-{Stealth[length=6pt]}, line width=1.1pt, cQ] (13.85,5.82) -- (13.85,5.63);
+\draw[ar] (14.9,6.5) -- (15.4,6.5);
+\fill[ink, rounded corners=10pt] (15.4,4.85) rectangle (21.8,8.2);
+\node[ondark, font=\bfseries, anchor=west] at (15.75,7.7) {Planner (MPPI)};
+\node[ondarkmuted, font=\small, align=left, anchor=north west, text width=5.8cm] at (15.7,7.25) {%
+try 64 to 128 action plans,\\[3pt] score each: $\sum \hat r + Q$,\\[3pt] keep the best and refine.\\[3pt] The policy $\pi$ suggests some plans.};
+% action back to the drone
+\draw[-{Stealth[length=8pt]}, line width=1.6pt, real] (18.6,8.2) -- (18.6,8.6) -- (2.4,8.6) -- (2.4,8.02);
+\node[real, font=\small\bfseries, fill=paper, inner sep=3pt] at (10.4,8.6) {send only the first action $\bm a_t$, every 0.02 s};
+% ---------- learning ----------
+\draw[ar] (2.4,5.0) -- (2.4,3.82);
+\node[muted, font=\small, anchor=west] at (2.55,4.42) {store each step};
+\draw[rule, fill=white, line width=1pt, rounded corners=8pt] (0.9,0.45) rectangle (3.9,3.8);
+\node[ink, font=\bfseries, align=center] at (2.4,2.85) {Replay\\memory};
+\node[muted, font=\small, align=center] at (2.4,1.4) {every step\\flown so far};
+\draw[ar] (3.9,2.1) -- (4.5,2.1);
+\fill[paperB, rounded corners=10pt] (4.5,0.45) rectangle (21.8,3.8);
+\node[ink, font=\bfseries, anchor=west] at (4.8,3.4) {Train every network on real flight data};
+\foreach \i/\c/\sym/\name/\txt in {
+  0/cD/{h,\,d}/dynamics/{its predicted next $\bm z$ must match the real next state},
+  1/cR/{R}/reward/{its predicted reward must match the real reward},
+  2/cQ/{Q}/value/{$Q$ must equal the reward plus $\gamma\,Q$ one step later},
+  3/cP/{\pi}/policy/{suggest actions that $Q$ rates highly}} {
+  \pgfmathsetmacro{\xa}{4.8+\i*4.25}
+  \fill[white, rounded corners=6pt] (\xa,0.7) rectangle ({\xa+3.95},2.95);
+  \node[blk, fill=\c, anchor=west, minimum width=0.9cm] at ({\xa+0.2},2.5) {$\sym$};
+  \node[ink, font=\small\bfseries, anchor=west] at ({\xa+1.25},2.5) {\name};
+  \node[muted, font=\small, align=left, anchor=north west, text width=3.6cm] at ({\xa+0.15},2.1) {\txt};
+}
+\draw[-{Stealth[length=8pt]}, line width=1.6pt, cR] (10.4,3.8) -- (10.4,4.83);
+\node[cR, font=\small\bfseries, anchor=west, fill=paper, inner sep=2pt] at (10.55,4.45) {better networks};
+\end{tikzpicture}
+\end{document}
